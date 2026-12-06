@@ -30,10 +30,16 @@ body button {
   font-family: 'Roboto', ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-/* Tabular figures on all monospace metrics, IPs, ports, timestamps, and counters */
+/* Tabular figures for live rates, timestamps, and counters */
 .font-mono,
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Crisp frosted dark-glass blur on web containers */
+.soc-glass {
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 /* Better-UI + Better-Motion interactive control states */
@@ -56,11 +62,11 @@ a {
   [role='radio']:hover,
   [role='tab']:hover,
   button:hover {
-    border-color: rgba(34, 211, 238, 0.72) !important;
+    border-color: rgba(34, 211, 238, 0.78) !important;
     box-shadow:
-      0 0 0 1px rgba(34, 211, 238, 0.28),
-      0 10px 26px -8px rgba(6, 182, 212, 0.34),
-      inset 0 1px 0 rgba(255, 255, 255, 0.14);
+      0 0 0 1px rgba(34, 211, 238, 0.25),
+      0 12px 30px -10px rgba(6, 182, 212, 0.36),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
   }
 }
 
@@ -98,7 +104,7 @@ button:disabled:active {
   overscroll-behavior: contain;
 }
 
-/* Crisp obsidian scrollbars for web */
+/* Sleek obsidian scrollbars for web */
 * {
   scrollbar-width: thin;
   scrollbar-color: #475569 #020306;

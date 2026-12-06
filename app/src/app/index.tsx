@@ -126,165 +126,164 @@ export default function LiveMonitorScreen() {
 
   const headerElement = (
     <View className="gap-5 pb-3">
-      {/* Top Interactive SOC Command Header */}
-      <View className="flex-row flex-wrap items-center justify-between gap-3 pt-1">
-        <Pressable
-          onPress={() => setShowSystemDrawer((prev) => !prev)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showSystemDrawer }}
-          accessibilityLabel="Toggle live backend telemetry diagnostics"
-          className="flex-row items-center gap-3.5 rounded-2xl border px-4 py-3"
-          style={SURFACE_CARD_STYLE}
-        >
-          <View
-            className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/60"
-            style={{ backgroundColor: "#020408" }}
-          >
-            {isFocused ? (
-              <ElectricLogo
-                src={NIDS_LOGO_SVG}
-                color="#cffafe"
-                glowColor="#06b6d4"
-                scale={0.72}
-                intensity={1.05}
-                glow={1.1}
-                thickness={1.4}
-                strands={4}
-                bend={0.55}
-                crackle={1.35}
-                arcs={1}
-                flicker={0.5}
-                fill={0.14}
-                speed={2.4}
-                interactive={true}
-              />
-            ) : (
-              <ShieldExclamationPoint size={22} color="#67E8F9" />
-            )}
-          </View>
-          <View>
-            <View className="flex-row items-center gap-2">
-              <Text className="text-[22px] font-black tracking-wide text-[#F8FAFC]">
-                NIDS SENTINEL
-              </Text>
-              {showSystemDrawer ? (
-                <ChevronUp size={16} color="#67E8F9" />
-              ) : (
-                <ChevronDown size={16} color="#CBD5E1" />
-              )}
-            </View>
-            <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
-              Hybrid Signature + ML/DL Intrusion Monitor
-            </Text>
-          </View>
-        </Pressable>
-
-        <View className="flex-row items-center gap-2">
+      {/* Unified Tactical Command Masthead */}
+      <View
+        style={SURFACE_CARD_STYLE}
+        className="soc-glass overflow-hidden rounded-2xl border"
+      >
+        <View className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <Pressable
-            onPress={() => {
-              void hydrateInitial();
-              void healthQuery.refetch();
-              connectWebSocket();
-            }}
+            onPress={() => setShowSystemDrawer((prev) => !prev)}
             accessibilityRole="button"
-            accessibilityLabel={`Telemetry stream status: ${statusMeta.label}. Tap to resync stream.`}
-            className="min-h-[36px] flex-row items-center gap-2 rounded-full border px-3 py-1.5"
-            style={{
-              backgroundColor: statusMeta.bg,
-              borderColor: statusMeta.border,
-            }}
+            accessibilityState={{ expanded: showSystemDrawer }}
+            accessibilityLabel="Toggle live backend telemetry diagnostics"
+            className="flex-row items-center gap-3.5 rounded-xl border border-transparent pr-2"
           >
             <View
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: statusMeta.dot }}
-            />
-            <statusMeta.Icon size={14} color={statusMeta.text} />
-            {connectionStatus === "disconnected" ? (
-              <GlitchText
-                mode="rgb"
-                trigger="always"
-                speed={0.8}
-                intensity={0.45}
-                offset={4}
-                fontSize={12}
-                fontWeight={700}
-                color={statusMeta.text}
-                shadowColors={["#ef4444", "#06b6d4"]}
-                style={{ letterSpacing: "0.05em" }}
-              >
-                {statusMeta.label}
-              </GlitchText>
-            ) : (
-              <Text
-                className="text-xs font-bold tracking-wider"
-                style={{ color: statusMeta.text }}
-              >
-                {statusMeta.label}
+              className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/60"
+              style={{ backgroundColor: "#020408" }}
+            >
+              {isFocused ? (
+                <ElectricLogo
+                  src={NIDS_LOGO_SVG}
+                  color="#cffafe"
+                  glowColor="#06b6d4"
+                  scale={0.72}
+                  intensity={1.05}
+                  glow={1.1}
+                  thickness={1.4}
+                  strands={4}
+                  bend={0.55}
+                  crackle={1.35}
+                  arcs={1}
+                  flicker={0.5}
+                  fill={0.14}
+                  speed={2.4}
+                  interactive={true}
+                />
+              ) : (
+                <ShieldExclamationPoint size={22} color="#67E8F9" />
+              )}
+            </View>
+            <View>
+              <View className="flex-row items-center gap-2">
+                <Text className="text-[22px] font-black tracking-wide text-[#F8FAFC]">
+                  NIDS SENTINEL
+                </Text>
+                {showSystemDrawer ? (
+                  <ChevronUp size={16} color="#67E8F9" />
+                ) : (
+                  <ChevronDown size={16} color="#CBD5E1" />
+                )}
+              </View>
+              <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
+                Hybrid Signature &amp; Neural Intrusion Command
               </Text>
-            )}
+            </View>
           </Pressable>
 
-          {connectionStatus === "disconnected" ? (
+          <View className="flex-row flex-wrap items-center gap-2.5">
             <Pressable
               onPress={() => {
                 void hydrateInitial();
+                void healthQuery.refetch();
                 connectWebSocket();
               }}
               accessibilityRole="button"
-              accessibilityLabel="Reconnect telemetry WebSocket"
-              className="min-h-[36px] flex-row items-center gap-1.5 rounded-full border border-[#1F2937] bg-[#111827] px-3 py-1.5"
+              accessibilityLabel={`Telemetry stream status: ${statusMeta.label}. Tap to resync stream.`}
+              className="min-h-[38px] flex-row items-center gap-2 rounded-xl border px-3.5 py-1.5"
+              style={{
+                backgroundColor: statusMeta.bg,
+                borderColor: statusMeta.border,
+              }}
             >
-              <RefreshCw size={13} color="#67E8F9" />
-              <Text className="text-xs font-semibold text-[#67E8F9]">
-                Reconnect
+              <View
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: statusMeta.dot }}
+              />
+              <statusMeta.Icon size={14} color={statusMeta.text} />
+              {connectionStatus === "disconnected" ? (
+                <GlitchText
+                  mode="rgb"
+                  trigger="always"
+                  speed={0.8}
+                  intensity={0.45}
+                  offset={4}
+                  fontSize={12}
+                  fontWeight={700}
+                  color={statusMeta.text}
+                  shadowColors={["#ef4444", "#06b6d4"]}
+                  style={{ letterSpacing: "0.05em" }}
+                >
+                  {statusMeta.label}
+                </GlitchText>
+              ) : (
+                <Text
+                  className="text-xs font-bold tracking-wider"
+                  style={{ color: statusMeta.text }}
+                >
+                  {statusMeta.label}
+                </Text>
+              )}
+            </Pressable>
+
+            {connectionStatus === "disconnected" ? (
+              <Pressable
+                onPress={() => {
+                  void hydrateInitial();
+                  connectWebSocket();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Reconnect telemetry WebSocket"
+                style={SURFACE_NESTED_STYLE}
+                className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border px-3.5 py-1.5"
+              >
+                <RefreshCw size={13} color="#67E8F9" />
+                <Text className="text-xs font-bold text-[#67E8F9]">
+                  Reconnect
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </View>
+
+        {/* Integrated Expandable Diagnostics Strip */}
+        {showSystemDrawer ? (
+          <View className="flex-row flex-wrap items-center justify-between gap-2.5 border-t border-[#334155] bg-[#060912]/90 px-4 py-2.5">
+            <View className="flex-row flex-wrap items-center gap-2">
+              <Cpu size={15} color="#67E8F9" />
+              <Text className="text-xs font-bold text-[#F8FAFC]">
+                Runtime Telemetry:
+              </Text>
+              <Text className="font-mono text-xs font-bold text-[#6EE7B7]">
+                {healthQuery.data?.models_loaded ? "4 Models Armed" : "Checking Models"}
+              </Text>
+              <Text className="font-mono text-xs text-[#CBD5E1]">
+                · Engine: {(healthQuery.data?.mode ?? captureMode).toUpperCase()} · {alerts.length} alerts in buffer
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => {
+                void hydrateInitial();
+                void healthQuery.refetch();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Sync dashboard state with FastAPI backend"
+              style={SURFACE_NESTED_STYLE}
+              className="min-h-[32px] flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1"
+            >
+              <RefreshCw size={12} color="#67E8F9" />
+              <Text className="text-xs font-bold text-[#67E8F9]">
+                Sync Now
               </Text>
             </Pressable>
-          ) : null}
-        </View>
-      </View>
-
-      {/* Expandable Live System Heartbeat Drawer */}
-      {showSystemDrawer ? (
-        <View
-          style={{
-            ...SURFACE_CARD_STYLE,
-            borderColor: SOC_COLORS.borderActiveCyan,
-          }}
-          className="flex-row flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-3"
-        >
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Cpu size={16} color="#67E8F9" />
-            <Text className="text-[13px] font-bold text-[#F8FAFC]">
-              Backend Runtime Telemetry:
-            </Text>
-            <Text className="font-mono text-[13px] font-bold text-[#6EE7B7]">
-              {healthQuery.data?.models_loaded ? "4 Models Armed" : "Checking Models"}
-            </Text>
-            <Text className="font-mono text-[13px] text-[#CBD5E1]">
-              · Engine: {(healthQuery.data?.mode ?? captureMode).toUpperCase()} · {alerts.length} alerts in live buffer
-            </Text>
           </View>
-          <Pressable
-            onPress={() => {
-              void hydrateInitial();
-              void healthQuery.refetch();
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Sync dashboard state with FastAPI backend"
-            style={SURFACE_NESTED_STYLE}
-            className="min-h-[36px] flex-row items-center gap-1.5 rounded-lg border px-3 py-1.5"
-          >
-            <RefreshCw size={13} color="#67E8F9" />
-            <Text className="text-xs font-bold text-[#67E8F9]">
-              Sync Now
-            </Text>
-          </Pressable>
-        </View>
-      ) : null}
+        ) : null}
+      </View>
 
       {/* Error Alert Banner */}
       {lastError ? (
-        <View className="flex-row items-center justify-between gap-2 rounded-xl border border-[#EF4444]/45 bg-[#EF4444]/15 px-3.5 py-2.5">
+        <View className="flex-row items-center justify-between gap-2 rounded-2xl border border-[#EF4444]/60 bg-[#EF4444]/15 px-4 py-3">
           <View className="flex-1 gap-0.5">
             <GlitchText
               mode="slices"
@@ -300,7 +299,7 @@ export default function LiveMonitorScreen() {
             >
               SYSTEM ERROR
             </GlitchText>
-            <Text className="text-xs font-medium text-[#FCA5A5]">
+            <Text className="text-[13px] font-medium text-[#FCA5A5]">
               {lastError}
             </Text>
           </View>
@@ -315,7 +314,7 @@ export default function LiveMonitorScreen() {
         </View>
       ) : null}
 
-      {/* KPI Cards & Interactive Severity Breakdown */}
+      {/* Unified Telemetry KPI Ribbon + Severity Spectrum */}
       <SeverityCards
         stats={stats}
         activeFilter={severityFilter}
@@ -327,17 +326,21 @@ export default function LiveMonitorScreen() {
         }}
       />
 
-      {/* Live Capture Controls */}
-      <LiveCaptureControls
-        captureMode={captureMode}
-        isPending={isCommandPending}
-        alertCount={alerts.length}
-        onChangeMode={setCaptureMode}
-        onClearAlerts={() => void clearStoredAlerts()}
-      />
-
-      {/* Interactive Real-time Throughput Chart */}
-      <ThroughputChart data={throughputHistory} stats={stats} />
+      {/* Asymmetric Command Bento: Live Capture Engine + Real-Time Throughput Chart */}
+      <View className="flex-row flex-wrap items-stretch gap-4">
+        <View style={{ flex: 1.55, minWidth: 320 }}>
+          <ThroughputChart data={throughputHistory} stats={stats} />
+        </View>
+        <View style={{ flex: 1, minWidth: 290 }}>
+          <LiveCaptureControls
+            captureMode={captureMode}
+            isPending={isCommandPending}
+            alertCount={alerts.length}
+            onChangeMode={setCaptureMode}
+            onClearAlerts={() => void clearStoredAlerts()}
+          />
+        </View>
+      </View>
 
       {/* Interactive Attack Family Breakdown & Top Flagged Hosts */}
       <AttackBreakdownCard

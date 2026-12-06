@@ -28,7 +28,7 @@ export const AlertFeedItem = React.memo(function AlertFeedItem({
         borderLeftWidth: 3.5,
         borderLeftColor: visual.accent,
       }}
-      className="mb-3 min-h-[76px] rounded-2xl border p-4 active:bg-[#131C31]"
+      className="soc-glass mb-3 min-h-[76px] rounded-2xl border p-4 active:bg-[#131C31]"
     >
       {/* Top Row: Severity Badge, Timestamp, Confidence */}
       <View className="flex-row flex-wrap items-center justify-between gap-2">

@@ -25,7 +25,7 @@ export function LiveCaptureControls({
   return (
     <View
       style={SURFACE_CARD_STYLE}
-      className="rounded-2xl border p-4"
+      className="soc-glass h-full justify-between rounded-2xl border p-4"
     >
       <View className="flex-row flex-wrap items-center justify-between gap-3">
         <Pressable

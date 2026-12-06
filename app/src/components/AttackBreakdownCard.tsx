@@ -146,7 +146,7 @@ export function AttackBreakdownCard({
       {/* Interactive Attack Family Breakdown */}
       <View
         style={SURFACE_CARD_STYLE}
-        className={`${isWide ? "flex-1" : "w-full"} rounded-2xl border p-4`}
+        className={`soc-glass ${isWide ? "flex-1" : "w-full"} rounded-2xl border p-4`}
       >
         <View className="mb-3 flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">
@@ -250,7 +250,7 @@ export function AttackBreakdownCard({
       {/* Top Flagged Source IPs */}
       <View
         style={SURFACE_CARD_STYLE}
-        className={`${isWide ? "flex-1" : "w-full"} rounded-2xl border p-4`}
+        className={`soc-glass ${isWide ? "flex-1" : "w-full"} rounded-2xl border p-4`}
       >
         <View className="mb-3 flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">

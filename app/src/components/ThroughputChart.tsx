@@ -130,7 +130,7 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
     <View
       onLayout={handleLayout}
       style={SURFACE_CARD_STYLE}
-      className="rounded-2xl border p-4"
+      className="soc-glass h-full justify-between rounded-2xl border p-4"
     >
       <View className="mb-3 flex-row flex-wrap items-center justify-between gap-3">
         <View className="flex-row items-center gap-2.5">

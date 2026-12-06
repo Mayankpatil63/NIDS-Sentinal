@@ -493,139 +493,138 @@ export default function ArchitectureScreen() {
           gap: 14,
         }}
       >
-        {/* Top Brand & Interactive Status Row */}
-        <View className="flex-row flex-wrap items-center justify-between gap-3 pt-1">
-          <Pressable
-            onPress={() => setShowHeaderInspector((prev) => !prev)}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: showHeaderInspector }}
-            accessibilityLabel="Toggle architecture live engine summary"
-            className="flex-row items-center gap-3.5 rounded-2xl border px-4 py-3"
-            style={SURFACE_CARD_STYLE}
-          >
-            <View
-              className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/55"
-              style={{ backgroundColor: "#020408" }}
+        {/* Unified Architecture Masthead */}
+        <View
+          style={SURFACE_CARD_STYLE}
+          className="soc-glass overflow-hidden rounded-2xl border"
+        >
+          <View className="flex-row flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+            <Pressable
+              onPress={() => setShowHeaderInspector((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: showHeaderInspector }}
+              accessibilityLabel="Toggle architecture live engine summary"
+              className="flex-row items-center gap-3.5 rounded-xl border border-transparent pr-2"
             >
-              {isFocused ? (
-                <ElectricLogo
-                  src={ARCH_LOGO_SVG}
-                  color="#cffafe"
-                  glowColor="#06b6d4"
-                  scale={0.72}
-                  intensity={1.05}
-                  glow={1.1}
-                  thickness={1.4}
-                  strands={4}
-                  bend={0.55}
-                  crackle={1.35}
-                  arcs={1}
-                  flicker={0.5}
-                  fill={0.14}
-                  speed={2.4}
-                  interactive={true}
-                />
-              ) : (
-                <Workflow size={22} color="#67E8F9" />
-              )}
-            </View>
-            <View>
-              <View className="flex-row items-center gap-2">
-                <Text className="text-[22px] font-black tracking-wide text-[#F8FAFC]">
-                  NIDS ARCHITECTURE
-                </Text>
-                {showHeaderInspector ? (
-                  <ChevronUp size={16} color="#67E8F9" />
+              <View
+                className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/55"
+                style={{ backgroundColor: "#020408" }}
+              >
+                {isFocused ? (
+                  <ElectricLogo
+                    src={ARCH_LOGO_SVG}
+                    color="#cffafe"
+                    glowColor="#06b6d4"
+                    scale={0.72}
+                    intensity={1.05}
+                    glow={1.1}
+                    thickness={1.4}
+                    strands={4}
+                    bend={0.55}
+                    crackle={1.35}
+                    arcs={1}
+                    flicker={0.5}
+                    fill={0.14}
+                    speed={2.4}
+                    interactive={true}
+                  />
                 ) : (
-                  <ChevronDown size={16} color="#CBD5E1" />
+                  <Workflow size={22} color="#67E8F9" />
                 )}
               </View>
-              <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
-                Real-Time Packet Inspection, Feature Extraction &amp; Hybrid Neural Defense
-              </Text>
-            </View>
-          </Pressable>
+              <View>
+                <View className="flex-row items-center gap-2">
+                  <Text className="text-[22px] font-black tracking-wide text-[#F8FAFC]">
+                    NIDS ARCHITECTURE
+                  </Text>
+                  {showHeaderInspector ? (
+                    <ChevronUp size={16} color="#67E8F9" />
+                  ) : (
+                    <ChevronDown size={16} color="#CBD5E1" />
+                  )}
+                </View>
+                <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
+                  Real-Time Packet Inspection, Feature Extraction &amp; Hybrid Neural Defense
+                </Text>
+              </View>
+            </Pressable>
 
-          <View className="flex-row flex-wrap items-center gap-2">
-            {hasSystemIssue ? (
+            <View className="flex-row flex-wrap items-center gap-2">
+              {hasSystemIssue ? (
+                <Pressable
+                  onPress={() => {
+                    void healthQuery.refetch();
+                    void metricsQuery.refetch();
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Retry API telemetry connection"
+                  className="flex-row items-center gap-2 rounded-xl border border-[#EF4444]/60 bg-[#EF4444]/15 px-3.5 py-2"
+                >
+                  <GlitchText
+                    mode="slices"
+                    trigger="always"
+                    speed={0.85}
+                    intensity={0.45}
+                    offset={4}
+                    fontSize={12}
+                    fontWeight={700}
+                    color="#FCA5A5"
+                    shadowColors={["#ef4444", "#06b6d4"]}
+                  >
+                    API TELEMETRY ISSUE
+                  </GlitchText>
+                </Pressable>
+              ) : (
+                <>
+                  <Pressable
+                    onPress={() => setShowHeaderInspector((prev) => !prev)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Inspect loaded detection models status"
+                    className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border border-[#10B981]/50 bg-[#10B981]/18 px-3.5 py-1.5"
+                  >
+                    <ShieldCheck size={14} color="#6EE7B7" />
+                    <Text className="text-xs font-bold text-[#6EE7B7]">
+                      {health?.models_loaded ? "MODELS ARMED" : "ENGINE CHECK"}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setSelectedId("features")}
+                    accessibilityRole="button"
+                    accessibilityLabel="Jump to feature extractor stage"
+                    className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border border-[#22D3EE]/55 bg-[#06B6D4]/18 px-3.5 py-1.5"
+                  >
+                    <Cpu size={14} color="#67E8F9" />
+                    <Text className="text-xs font-bold text-[#67E8F9]">
+                      {metrics ? `${metrics.feature_count} FEATURES · 5 CLASSES` : "HYBRID CORE"}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          </View>
+
+          {showHeaderInspector ? (
+            <View className="flex-row flex-wrap items-center justify-between gap-2 border-t border-[#334155] bg-[#060912]/90 px-4 py-2.5">
+              <Text className="font-mono text-xs font-bold text-[#67E8F9]">
+                Capture: {(health?.mode ?? "idle").toUpperCase()} · Models:{" "}
+                {health?.models_loaded ? "RF + 1D-CNN + IsoForest Ready" : "Checking"}
+              </Text>
               <Pressable
                 onPress={() => {
                   void healthQuery.refetch();
                   void metricsQuery.refetch();
                 }}
                 accessibilityRole="button"
-                accessibilityLabel="Retry API telemetry connection"
-                className="flex-row items-center gap-2 rounded-full border border-[#EF4444]/45 bg-[#EF4444]/15 px-3 py-1.5"
+                style={SURFACE_NESTED_STYLE}
+                className="rounded-lg border px-3 py-1"
               >
-                <GlitchText
-                  mode="slices"
-                  trigger="always"
-                  speed={0.85}
-                  intensity={0.45}
-                  offset={4}
-                  fontSize={12}
-                  fontWeight={700}
-                  color="#FCA5A5"
-                  shadowColors={["#ef4444", "#06b6d4"]}
-                >
-                  API TELEMETRY ISSUE
-                </GlitchText>
+                <Text className="text-xs font-bold text-[#6EE7B7]">
+                  Refresh Status
+                </Text>
               </Pressable>
-            ) : (
-              <>
-                <Pressable
-                  onPress={() => setShowHeaderInspector((prev) => !prev)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Inspect loaded detection models status"
-                  className="flex-row items-center gap-1.5 rounded-full border border-[#10B981]/40 bg-[#10B981]/15 px-3 py-1.5"
-                >
-                  <ShieldCheck size={13} color="#6EE7B7" />
-                  <Text className="text-xs font-bold text-[#6EE7B7]">
-                    {health?.models_loaded ? "MODELS ARMED" : "ENGINE CHECK"}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setSelectedId("features")}
-                  accessibilityRole="button"
-                  accessibilityLabel="Jump to feature extractor stage"
-                  className="flex-row items-center gap-1.5 rounded-full border border-[#06B6D4]/40 bg-[#06B6D4]/15 px-3 py-1.5"
-                >
-                  <Cpu size={13} color="#67E8F9" />
-                  <Text className="text-xs font-bold text-[#67E8F9]">
-                    {metrics ? `${metrics.feature_count} FEATURES · 5 CLASSES` : "HYBRID CORE"}
-                  </Text>
-                </Pressable>
-              </>
-            )}
-          </View>
+            </View>
+          ) : null}
         </View>
-
-        {showHeaderInspector ? (
-          <View
-            style={{
-              backgroundColor: "rgba(8, 12, 22, 0.90)",
-              borderTopColor: "rgba(255, 255, 255, 0.08)",
-            }}
-            className="flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#06B6D4]/35 px-4 py-2.5"
-          >
-            <Text className="font-mono text-xs text-[#67E8F9]">
-              Capture: {(health?.mode ?? "idle").toUpperCase()} · Models:{" "}
-              {health?.models_loaded ? "RF + 1D-CNN + IsoForest Ready" : "Checking"}
-            </Text>
-            <Pressable
-              onPress={() => {
-                void healthQuery.refetch();
-                void metricsQuery.refetch();
-              }}
-              accessibilityRole="button"
-              className="rounded-lg border border-[#1E293B] bg-[#04070E] px-2.5 py-1"
-            >
-              <Text className="text-[11px] font-bold text-[#6EE7B7]">
-                Refresh Status
-              </Text>
-            </Pressable>
-          </View>
-        ) : null}
 
         {/* Interactive Visual Hero Banner Artwork Card */}
         <View

@@ -42,6 +42,10 @@ export function SeverityCards({
     MEDIUM: 0,
     LOW: 0,
   };
+  const totalSeverityAlerts = SEVERITY_ORDER.reduce(
+    (sum, s) => sum + (severityCounts[s] ?? 0),
+    0
+  );
 
   const hasThreats = activeThreats > 0;
   const pulseScale = useRef(new Animated.Value(1)).current;
@@ -95,8 +99,6 @@ export function SeverityCards({
     opacity: pulseOpacity,
   };
 
-  const cardWidthStyle = { width: (isWide ? "24%" : "48.8%") as `${number}%` };
-
   const toggleCard = (id: string) => {
     setExpandedCard((prev) => (prev === id ? null : id));
   };
@@ -104,61 +106,68 @@ export function SeverityCards({
   const isCriticalFiltered = activeFilter === "CRITICAL";
 
   return (
-    <View className="gap-4">
-      {/* 4 High-Contrast Interactive KPI Cards */}
-      <View className="flex-row flex-wrap justify-between gap-y-3">
-        {/* Card 1: Total Packets */}
+    <View
+      style={SURFACE_CARD_STYLE}
+      className="soc-glass overflow-hidden rounded-2xl border"
+    >
+      {/* Unified 4-Cell Telemetry KPI Strip */}
+      <View className={isWide ? "flex-row" : "flex-row flex-wrap"}>
+        {/* Cell 1: Total Packets */}
         <Pressable
           onPress={() => toggleCard("packets")}
           accessibilityRole="button"
           accessibilityState={{ expanded: expandedCard === "packets" }}
           accessibilityLabel={`Total packets analyzed: ${totalPackets}. Tap to toggle rate breakdown.`}
-          style={[
-            cardWidthStyle,
-            SURFACE_CARD_STYLE,
-            expandedCard === "packets"
-              ? { borderColor: SOC_COLORS.borderActiveCyan }
-              : null,
-          ]}
-          className="rounded-2xl border p-4"
+          style={{
+            width: isWide ? "25%" : "50%",
+            borderTopWidth: 2,
+            borderTopColor: "#22D3EE",
+            borderRightWidth: 1,
+            borderRightColor: SOC_COLORS.borderSubtle,
+            borderBottomWidth: isWide ? 0 : 1,
+            borderBottomColor: SOC_COLORS.borderSubtle,
+            backgroundColor:
+              expandedCard === "packets"
+                ? "rgba(6, 182, 212, 0.10)"
+                : "transparent",
+          }}
+          className="p-4"
         >
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-              Total Packets
+              Packets Analyzed
             </Text>
-            <View className="h-9 w-9 items-center justify-center rounded-lg bg-[#06B6D4]/20 border border-[#06B6D4]/40">
-              <Network size={18} color="#67E8F9" />
-            </View>
+            <Network size={16} color="#67E8F9" />
           </View>
           <Text
             style={{ fontVariant: ["tabular-nums"] }}
-            className="mt-2.5 text-[28px] font-black leading-tight text-[#F8FAFC]"
+            className="mt-2 text-[30px] font-black leading-tight text-[#F8FAFC]"
           >
             {formatCompactNumber(totalPackets)}
           </Text>
           <View className="mt-1.5 flex-row items-center justify-between">
-            <Text className="text-[13px] font-semibold text-[#67E8F9]">
-              {Math.round(stats?.packets_per_sec ?? 0)} pkt/s current
+            <Text className="text-xs font-semibold text-[#67E8F9]">
+              {Math.round(stats?.packets_per_sec ?? 0)} pkt/s
             </Text>
             {expandedCard === "packets" ? (
-              <ChevronUp size={15} color="#67E8F9" />
+              <ChevronUp size={14} color="#67E8F9" />
             ) : (
-              <ChevronDown size={15} color="#CBD5E1" />
+              <ChevronDown size={14} color="#CBD5E1" />
             )}
           </View>
           {expandedCard === "packets" ? (
-            <View className="mt-3 border-t border-[#334155] pt-2.5">
+            <View className="mt-2.5 border-t border-[#334155] pt-2">
               <Text className="font-mono text-xs text-[#E2E8F0]">
-                Bandwidth: {formatBytesPerSec(stats?.bytes_per_sec ?? 0)}
+                {formatBytesPerSec(stats?.bytes_per_sec ?? 0)}
               </Text>
-              <Text className="mt-1 font-mono text-xs text-[#CBD5E1]">
-                Mode: {(stats?.capture_mode ?? "idle").toUpperCase()} · 10s flow window
+              <Text className="mt-0.5 font-mono text-xs text-[#CBD5E1]">
+                Mode: {(stats?.capture_mode ?? "idle").toUpperCase()}
               </Text>
             </View>
           ) : null}
         </Pressable>
 
-        {/* Card 2: Active Threats */}
+        {/* Cell 2: Active Threats */}
         <Pressable
           onPress={() => {
             if (onFilterSeverity) {
@@ -170,17 +179,19 @@ export function SeverityCards({
           accessibilityRole="button"
           accessibilityState={{ selected: isCriticalFiltered }}
           accessibilityLabel={`Active threats detected: ${activeThreats}. Tap to filter critical alerts.`}
-          style={[
-            cardWidthStyle,
-            SURFACE_CARD_STYLE,
-            hasThreats
-              ? { borderColor: "rgba(239, 68, 68, 0.65)" }
-              : null,
-            isCriticalFiltered
-              ? { borderColor: SOC_COLORS.borderActiveCrimson, borderWidth: 1.5 }
-              : null,
-          ]}
-          className="rounded-2xl border p-4"
+          style={{
+            width: isWide ? "25%" : "50%",
+            borderTopWidth: 2,
+            borderTopColor: hasThreats ? "#EF4444" : "#10B981",
+            borderRightWidth: isWide ? 1 : 0,
+            borderRightColor: SOC_COLORS.borderSubtle,
+            borderBottomWidth: isWide ? 0 : 1,
+            borderBottomColor: SOC_COLORS.borderSubtle,
+            backgroundColor: isCriticalFiltered
+              ? "rgba(239, 68, 68, 0.14)"
+              : "transparent",
+          }}
+          className="p-4"
         >
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
@@ -212,47 +223,35 @@ export function SeverityCards({
                 />
               </View>
             </View>
-            <View
-              className="h-9 w-9 items-center justify-center rounded-lg border"
-              style={{
-                backgroundColor: hasThreats
-                  ? "rgba(239, 68, 68, 0.20)"
-                  : "rgba(16, 185, 129, 0.20)",
-                borderColor: hasThreats
-                  ? "rgba(239, 68, 68, 0.50)"
-                  : "rgba(16, 185, 129, 0.50)",
-              }}
-            >
-              {hasThreats ? (
-                <ShieldExclamationPoint size={18} color="#FCA5A5" />
-              ) : (
-                <ShieldCheck size={18} color="#6EE7B7" />
-              )}
-            </View>
+            {hasThreats ? (
+              <ShieldExclamationPoint size={16} color="#FCA5A5" />
+            ) : (
+              <ShieldCheck size={16} color="#6EE7B7" />
+            )}
           </View>
           <Text
             style={{
               color: hasThreats ? "#FCA5A5" : "#F8FAFC",
               fontVariant: ["tabular-nums"],
             }}
-            className="mt-2.5 text-[28px] font-black leading-tight"
+            className="mt-2 text-[30px] font-black leading-tight"
           >
             {formatCompactNumber(activeThreats)}
           </Text>
           <View className="mt-1.5 flex-row items-center justify-between">
             <Text
-              className="text-[13px] font-bold"
+              className="text-xs font-bold"
               style={{ color: hasThreats ? "#FCA5A5" : "#6EE7B7" }}
             >
               {hasThreats ? "ALERTING" : "NOMINAL"}
             </Text>
-            <Text className="text-xs font-bold uppercase tracking-wide text-[#CBD5E1]">
-              {isCriticalFiltered ? "Filter Active" : "Tap Filter"}
+            <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
+              {isCriticalFiltered ? "Filtered" : "Tap Filter"}
             </Text>
           </View>
         </Pressable>
 
-        {/* Card 3: Flagged IPs */}
+        {/* Cell 3: Flagged IPs */}
         <Pressable
           onPress={() => {
             if (onInspectFlagged && flaggedIps > 0) {
@@ -264,158 +263,177 @@ export function SeverityCards({
           accessibilityRole="button"
           accessibilityState={{ expanded: expandedCard === "flagged" }}
           accessibilityLabel={`Flagged source IPs: ${flaggedIps}. Tap to inspect top host or details.`}
-          style={[
-            cardWidthStyle,
-            SURFACE_CARD_STYLE,
-            expandedCard === "flagged"
-              ? { borderColor: SOC_COLORS.borderActiveAmber }
-              : null,
-          ]}
-          className="rounded-2xl border p-4"
+          style={{
+            width: isWide ? "25%" : "50%",
+            borderTopWidth: 2,
+            borderTopColor: "#F59E0B",
+            borderRightWidth: 1,
+            borderRightColor: SOC_COLORS.borderSubtle,
+            backgroundColor:
+              expandedCard === "flagged"
+                ? "rgba(245, 158, 11, 0.10)"
+                : "transparent",
+          }}
+          className="p-4"
         >
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-              Flagged IPs
+              Flagged Hosts
             </Text>
-            <View className="h-9 w-9 items-center justify-center rounded-lg bg-[#F59E0B]/20 border border-[#F59E0B]/45">
-              <Radar size={18} color="#FCD34D" />
-            </View>
+            <Radar size={16} color="#FCD34D" />
           </View>
           <Text
             style={{ fontVariant: ["tabular-nums"] }}
-            className="mt-2.5 text-[28px] font-black leading-tight text-[#F8FAFC]"
+            className="mt-2 text-[30px] font-black leading-tight text-[#F8FAFC]"
           >
             {formatCompactNumber(flaggedIps)}
           </Text>
           <View className="mt-1.5 flex-row items-center justify-between">
-            <Text className="text-[13px] font-medium text-[#CBD5E1]">
-              {flaggedIps > 0 ? "Tap to inspect top" : "Distinct hosts"}
+            <Text className="text-xs font-medium text-[#CBD5E1]">
+              Distinct IPs
             </Text>
             <Text className="text-xs font-bold uppercase text-[#FCD34D]">
               {flaggedIps > 0 ? "Inspect" : "Info"}
             </Text>
           </View>
           {expandedCard === "flagged" ? (
-            <View className="mt-3 border-t border-[#334155] pt-2.5">
-              <Text className="text-xs leading-5 text-[#E2E8F0]">
-                Tracks unique offending source IPs with 2.5s cooldown deduplication.
+            <View className="mt-2.5 border-t border-[#334155] pt-2">
+              <Text className="text-xs leading-4 text-[#E2E8F0]">
+                Unique offending IPs deduplicated over 2.5s cooldown windows.
               </Text>
             </View>
           ) : null}
         </Pressable>
 
-        {/* Card 4: Model Confidence */}
+        {/* Cell 4: Model Confidence */}
         <Pressable
           onPress={() => toggleCard("confidence")}
           accessibilityRole="button"
           accessibilityState={{ expanded: expandedCard === "confidence" }}
           accessibilityLabel={`Average ML model confidence: ${formatPercent(avgConfidence)}. Tap for ensemble details.`}
-          style={[
-            cardWidthStyle,
-            SURFACE_CARD_STYLE,
-            expandedCard === "confidence"
-              ? { borderColor: SOC_COLORS.borderActiveEmerald }
-              : null,
-          ]}
-          className="rounded-2xl border p-4"
+          style={{
+            width: isWide ? "25%" : "50%",
+            borderTopWidth: 2,
+            borderTopColor: "#10B981",
+            backgroundColor:
+              expandedCard === "confidence"
+                ? "rgba(16, 185, 129, 0.10)"
+                : "transparent",
+          }}
+          className="p-4"
         >
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-              Model Confidence
+              Ensemble Score
             </Text>
-            <View className="h-9 w-9 items-center justify-center rounded-lg bg-[#10B981]/20 border border-[#10B981]/45">
-              <BrainCircuit size={18} color="#6EE7B7" />
-            </View>
+            <BrainCircuit size={16} color="#6EE7B7" />
           </View>
           <Text
             style={{ fontVariant: ["tabular-nums"] }}
-            className="mt-2.5 text-[28px] font-black leading-tight text-[#F8FAFC]"
+            className="mt-2 text-[30px] font-black leading-tight text-[#F8FAFC]"
           >
             {formatPercent(avgConfidence)}
           </Text>
           <View className="mt-1.5 flex-row items-center justify-between">
-            <Text className="text-[13px] font-semibold text-[#6EE7B7]">
-              RF + 1D-CNN avg
+            <Text className="text-xs font-semibold text-[#6EE7B7]">
+              RF + 1D-CNN
             </Text>
             {expandedCard === "confidence" ? (
-              <ChevronUp size={15} color="#6EE7B7" />
+              <ChevronUp size={14} color="#6EE7B7" />
             ) : (
-              <ChevronDown size={15} color="#CBD5E1" />
+              <ChevronDown size={14} color="#CBD5E1" />
             )}
           </View>
           {expandedCard === "confidence" ? (
-            <View className="mt-3 border-t border-[#334155] pt-2.5">
+            <View className="mt-2.5 border-t border-[#334155] pt-2">
               <Text className="font-mono text-xs text-[#E2E8F0]">
-                Score = 0.4 × RF + 0.6 × 1D-CNN
+                0.4 × RF + 0.6 × 1D-CNN
               </Text>
-              <Text className="mt-1 font-mono text-xs text-[#CBD5E1]">
-                Zero-day gate: IsoForest sigmoid
+              <Text className="mt-0.5 font-mono text-xs text-[#CBD5E1]">
+                IsoForest outlier gate active
               </Text>
             </View>
           ) : null}
         </Pressable>
       </View>
 
-      {/* Interactive Severity Breakdown Pills */}
-      <View
-        style={SURFACE_CARD_STYLE}
-        className="flex-row flex-wrap items-center gap-2.5 rounded-2xl border px-4 py-3.5"
-      >
-        <Text className="mr-1 text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-          Severity Breakdown
-        </Text>
-        {SEVERITY_ORDER.map((sev) => {
-          const visual = SEVERITY_CONFIG[sev];
-          const Icon = visual.icon;
-          const count = severityCounts[sev] ?? 0;
-          const isSelected = activeFilter === sev;
+      {/* Proportional Severity Spectrum Bar + Interactive Filter Strip */}
+      <View className="border-t border-[#1E293B] bg-[#060912]/90 px-4 py-3">
+        {totalSeverityAlerts > 0 ? (
+          <View className="mb-2.5 flex-row h-1.5 w-full overflow-hidden rounded-full bg-[#1E293B]">
+            {SEVERITY_ORDER.map((sev) => {
+              const cnt = severityCounts[sev] ?? 0;
+              if (cnt <= 0) return null;
+              return (
+                <View
+                  key={sev}
+                  style={{
+                    flex: cnt,
+                    backgroundColor: SEVERITY_CONFIG[sev].accent,
+                  }}
+                />
+              );
+            })}
+          </View>
+        ) : null}
 
-          return (
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text className="mr-1 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">
+            Severity
+          </Text>
+          {SEVERITY_ORDER.map((sev) => {
+            const visual = SEVERITY_CONFIG[sev];
+            const Icon = visual.icon;
+            const count = severityCounts[sev] ?? 0;
+            const isSelected = activeFilter === sev;
+
+            return (
+              <Pressable
+                key={sev}
+                onPress={() => onFilterSeverity?.(isSelected ? "ALL" : sev)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={`Filter by ${visual.label} severity (${count} alerts)`}
+                className="min-h-[34px] flex-row items-center gap-1.5 rounded-lg border px-3 py-1"
+                style={{
+                  backgroundColor: isSelected ? visual.bg : "rgba(13, 19, 34, 0.72)",
+                  borderColor: isSelected ? visual.accent : SOC_COLORS.borderSubtle,
+                }}
+              >
+                {isSelected ? (
+                  <Check size={13} color={visual.text} />
+                ) : (
+                  <Icon size={13} color={visual.text} />
+                )}
+                <Text
+                  className="text-xs font-bold tracking-wide"
+                  style={{ color: visual.text }}
+                >
+                  {visual.label}
+                </Text>
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-xs font-bold text-[#F8FAFC]"
+                >
+                  {count}
+                </Text>
+              </Pressable>
+            );
+          })}
+
+          {activeFilter !== "ALL" && onFilterSeverity ? (
             <Pressable
-              key={sev}
-              onPress={() => onFilterSeverity?.(isSelected ? "ALL" : sev)}
+              onPress={() => onFilterSeverity("ALL")}
               accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={`Filter by ${visual.label} severity (${count} alerts)`}
-              className="min-h-[36px] flex-row items-center gap-2 rounded-full border px-3.5 py-1.5"
-              style={{
-                backgroundColor: isSelected ? visual.bg : SOC_COLORS.bgNested,
-                borderColor: isSelected ? visual.accent : visual.border,
-              }}
+              accessibilityLabel="Reset severity filter"
+              className="ml-auto min-h-[34px] justify-center rounded-lg border border-[#38BDF8]/50 bg-[#082032] px-3 py-1"
             >
-              {isSelected ? (
-                <Check size={14} color={visual.text} />
-              ) : (
-                <Icon size={14} color={visual.text} />
-              )}
-              <Text
-                className="text-xs font-bold tracking-wide"
-                style={{ color: visual.text }}
-              >
-                {visual.label}
-              </Text>
-              <Text
-                style={{ fontVariant: ["tabular-nums"] }}
-                className="text-xs font-bold text-[#F8FAFC]"
-              >
-                {count}
+              <Text className="text-xs font-bold text-[#67E8F9]">
+                Clear Filter
               </Text>
             </Pressable>
-          );
-        })}
-
-        {activeFilter !== "ALL" && onFilterSeverity ? (
-          <Pressable
-            onPress={() => onFilterSeverity("ALL")}
-            accessibilityRole="button"
-            accessibilityLabel="Reset severity filter"
-            className="ml-auto min-h-[36px] justify-center rounded-full border border-[#546885] bg-[#070B14] px-3 py-1"
-          >
-            <Text className="text-xs font-bold text-[#67E8F9]">
-              Show All
-            </Text>
-          </Pressable>
-        ) : null}
+          ) : null}
+        </View>
       </View>
     </View>
   );

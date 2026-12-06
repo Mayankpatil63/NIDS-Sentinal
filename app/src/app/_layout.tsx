@@ -95,7 +95,8 @@ export default function RootLayout() {
         initialMetrics={initialWindowMetrics}
         style={{ flex: 1, backgroundColor: "#020306", position: "relative" }}
       >
-        {/* Persistent WebGL binary (0/1) ASCII background behind all tabs with obsidian scrim */}
+        {/* Persistent WebGL binary (0/1) ASCII background behind all tabs:
+            low gradientOpacity keeps the background deep black while high glyphOpacity + vivid cyan palette keep 0/1 digits crisp and luminous */}
         {Platform.OS === "web" ? (
           <View
             pointerEvents="none"
@@ -111,34 +112,23 @@ export default function RootLayout() {
             }}
           >
             <GradientASCII
-              colors={["#020408", "#07182d", "#083344", "#0e7490"]}
+              colors={["#0891b2", "#06b6d4", "#38bdf8", "#a5f3fc"]}
               shape="horizon"
               characters=" 01"
               cellSize={18}
-              density={0.72}
-              glyphOpacity={0.38}
-              gradientOpacity={0.28}
-              glow={0.12}
-              flicker={0.16}
-              softness={0.7}
-              flow={0.45}
-              speed={0.65}
+              density={0.85}
+              glyphOpacity={0.95}
+              gradientOpacity={0.14}
+              glow={0.34}
+              flicker={0.22}
+              softness={0.62}
+              flow={0.5}
+              speed={0.72}
               grain={0.04}
               mouseInteraction={true}
               clickEffect="wave"
               intro={true}
               style={{ width: "100%", height: "100%" }}
-            />
-            <View
-              pointerEvents="none"
-              style={{
-                position: "absolute",
-                top: 0,
-                right: 0,
-                bottom: 0,
-                left: 0,
-                backgroundColor: "rgba(1, 2, 5, 0.58)",
-              }}
             />
           </View>
         ) : null}
@@ -152,8 +142,8 @@ export default function RootLayout() {
                 headerShown: false,
                 lazy: true,
                 tabBarStyle: {
-                  backgroundColor: "rgba(6, 9, 17, 0.97)",
-                  borderTopColor: "#334155",
+                  backgroundColor: "rgba(5, 8, 15, 0.94)",
+                  borderTopColor: "rgba(34, 211, 238, 0.24)",
                   borderTopWidth: 1,
                   height: 68,
                   paddingTop: 8,
@@ -163,7 +153,7 @@ export default function RootLayout() {
                 tabBarInactiveTintColor: "#CBD5E1",
                 tabBarItemStyle: {
                   borderRadius: 12,
-                  marginHorizontal: 6,
+                  marginHorizontal: 8,
                 },
                 tabBarActiveBackgroundColor: "rgba(6, 182, 212, 0.16)",
                 tabBarLabelStyle: {
