@@ -22,8 +22,13 @@ export const AlertFeedItem = React.memo(function AlertFeedItem({
       onPress={() => onPress(alert)}
       accessibilityRole="button"
       accessibilityLabel={`${visual.label} alert from ${alert.src_ip}:${alert.src_port} to ${alert.dst_ip}:${alert.dst_port}, ${alert.attack_family}, confidence ${formatPercent(alert.ml_confidence)}`}
-      style={{ backgroundColor: "rgba(13, 20, 36, 0.86)" }}
-      className="mb-2.5 min-h-[68px] rounded-2xl border border-[#1E293B] p-3.5 active:bg-[#1A2438]"
+      style={{
+        backgroundColor: "rgba(8, 12, 22, 0.90)",
+        borderLeftWidth: 3,
+        borderLeftColor: visual.accent,
+        borderTopColor: "rgba(255, 255, 255, 0.08)",
+      }}
+      className="mb-2.5 min-h-[68px] rounded-2xl border border-[#1E293B] p-3.5 active:bg-[#131D33]"
     >
       {/* Top Row: Severity Badge, Timestamp, Confidence */}
       <View className="flex-row flex-wrap items-center justify-between gap-2">

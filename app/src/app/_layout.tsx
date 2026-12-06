@@ -93,9 +93,9 @@ export default function RootLayout() {
     <RootErrorBoundary>
       <SafeAreaProvider
         initialMetrics={initialWindowMetrics}
-        style={{ flex: 1, backgroundColor: "#090D16", position: "relative" }}
+        style={{ flex: 1, backgroundColor: "#020306", position: "relative" }}
       >
-        {/* Persistent WebGL binary (0/1) ASCII background behind all tabs */}
+        {/* Persistent WebGL binary (0/1) ASCII background behind all tabs with obsidian scrim */}
         {Platform.OS === "web" ? (
           <View
             pointerEvents="none"
@@ -107,26 +107,38 @@ export default function RootLayout() {
               left: 0,
               zIndex: 0,
               overflow: "hidden",
+              backgroundColor: "#020306",
             }}
           >
             <GradientASCII
-              colors={["#0c2d57", "#1e3fd8", "#06b6d4", "#38bdf8"]}
+              colors={["#020408", "#07182d", "#083344", "#0e7490"]}
               shape="horizon"
               characters=" 01"
               cellSize={18}
-              density={0.8}
-              glyphOpacity={0.78}
-              gradientOpacity={0.62}
-              glow={0.2}
-              flicker={0.2}
-              softness={0.6}
+              density={0.78}
+              glyphOpacity={0.5}
+              gradientOpacity={0.34}
+              glow={0.14}
+              flicker={0.18}
+              softness={0.68}
               flow={0.5}
               speed={0.7}
-              grain={0.06}
+              grain={0.05}
               mouseInteraction={true}
               clickEffect="wave"
               intro={true}
               style={{ width: "100%", height: "100%" }}
+            />
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: 0,
+                right: 0,
+                bottom: 0,
+                left: 0,
+                backgroundColor: "rgba(1, 2, 5, 0.50)",
+              }}
             />
           </View>
         ) : null}
@@ -134,21 +146,26 @@ export default function RootLayout() {
         {/* Foreground application shell */}
         <View style={{ flex: 1, zIndex: 1, backgroundColor: "transparent" }}>
           <QueryClientProvider client={queryClient}>
-            <StatusBar style="light" backgroundColor="#090D16" />
+            <StatusBar style="light" backgroundColor="#020306" />
             <Tabs
               screenOptions={({ navigation }) => ({
                 headerShown: false,
                 lazy: true,
                 tabBarStyle: {
-                  backgroundColor: "rgba(6, 10, 19, 0.95)",
-                  borderTopColor: "#1E293B",
+                  backgroundColor: "rgba(3, 5, 10, 0.94)",
+                  borderTopColor: "rgba(34, 211, 238, 0.22)",
                   borderTopWidth: 1,
-                  height: 64,
+                  height: 66,
                   paddingTop: 7,
                   paddingBottom: 9,
                 },
-                tabBarActiveTintColor: "#06B6D4",
-                tabBarInactiveTintColor: "#9CA3AF",
+                tabBarActiveTintColor: "#22D3EE",
+                tabBarInactiveTintColor: "#94A3B8",
+                tabBarItemStyle: {
+                  borderRadius: 12,
+                  marginHorizontal: 6,
+                },
+                tabBarActiveBackgroundColor: "rgba(6, 182, 212, 0.10)",
                 tabBarLabelStyle: {
                   fontSize: 11,
                   fontWeight: "600",

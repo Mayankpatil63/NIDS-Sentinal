@@ -1,7 +1,11 @@
-import React, { useEffect, useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { FlatList, Pressable, Text, View } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
+import { useQuery } from "@tanstack/react-query";
 import {
+  ChevronDown,
+  ChevronUp,
+  Cpu,
   RefreshCw,
   ShieldCheck,
   ShieldExclamationPoint,
@@ -18,6 +22,7 @@ import GlitchText from "@/components/GlitchText";
 import { LiveCaptureControls } from "@/components/LiveCaptureControls";
 import { SeverityCards } from "@/components/SeverityCards";
 import { ThroughputChart } from "@/components/ThroughputChart";
+import { fetchHealthStatus } from "@/lib/api";
 import { SEVERITY_CONFIG, SEVERITY_ORDER } from "@/lib/severity";
 import { useNidsStore } from "@/store/useNidsStore";
 import type { AlertItem, Severity } from "@/types/nids";
@@ -30,6 +35,7 @@ const NIDS_LOGO_SVG = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
 
 export default function LiveMonitorScreen() {
   const isFocused = useIsFocused();
+  const [showSystemDrawer, setShowSystemDrawer] = useState(false);
   const connectionStatus = useNidsStore((s) => s.connectionStatus);
   const alerts = useNidsStore((s) => s.alerts);
   const stats = useNidsStore((s) => s.stats);
@@ -48,6 +54,13 @@ export default function LiveMonitorScreen() {
   const disconnectWebSocket = useNidsStore((s) => s.disconnectWebSocket);
   const setCaptureMode = useNidsStore((s) => s.setCaptureMode);
   const clearStoredAlerts = useNidsStore((s) => s.clearStoredAlerts);
+
+  const healthQuery = useQuery({
+    queryKey: ["live-monitor-health"],
+    queryFn: fetchHealthStatus,
+    refetchInterval: 10000,
+    enabled: isFocused,
+  });
 
   useEffect(() => {
     void hydrateInitial();
@@ -112,17 +125,22 @@ export default function LiveMonitorScreen() {
 
   const headerElement = (
     <View className="gap-4 pb-3">
-      {/* Top SOC Command Header */}
+      {/* Top Interactive SOC Command Header */}
       <View className="flex-row flex-wrap items-center justify-between gap-3 pt-1">
-        <View
-          className="flex-row items-center gap-3 rounded-2xl border border-[#1F2937] px-3.5 py-2.5"
+        <Pressable
+          onPress={() => setShowSystemDrawer((prev) => !prev)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: showSystemDrawer }}
+          accessibilityLabel="Toggle live backend telemetry diagnostics"
+          className="flex-row items-center gap-3 rounded-2xl border border-[#1E293B] px-3.5 py-2.5"
           style={{
-            backgroundColor: "rgba(3, 6, 14, 0.96)",
+            backgroundColor: "rgba(5, 8, 16, 0.94)",
+            borderTopColor: "rgba(255, 255, 255, 0.08)",
           }}
         >
           <View
             className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#06B6D4]/45"
-            style={{ backgroundColor: "#030712" }}
+            style={{ backgroundColor: "#020408" }}
           >
             {isFocused ? (
               <ElectricLogo
@@ -147,23 +165,36 @@ export default function LiveMonitorScreen() {
             )}
           </View>
           <View>
-            <Text className="text-xl font-black tracking-wider text-[#F9FAFB]">
-              NIDS SENTINEL
-            </Text>
+            <View className="flex-row items-center gap-2">
+              <Text className="text-xl font-black tracking-wider text-[#F9FAFB]">
+                NIDS SENTINEL
+              </Text>
+              {showSystemDrawer ? (
+                <ChevronUp size={15} color="#67E8F9" />
+              ) : (
+                <ChevronDown size={15} color="#64748B" />
+              )}
+            </View>
             <Text className="mt-0.5 text-xs text-[#9CA3AF]">
               Hybrid Signature + ML/DL Intrusion Monitor
             </Text>
           </View>
-        </View>
+        </Pressable>
 
         <View className="flex-row items-center gap-2">
-          <View
+          <Pressable
+            onPress={() => {
+              void hydrateInitial();
+              void healthQuery.refetch();
+              connectWebSocket();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Telemetry stream status: ${statusMeta.label}. Tap to resync stream.`}
             className="min-h-[36px] flex-row items-center gap-2 rounded-full border px-3 py-1.5"
             style={{
               backgroundColor: statusMeta.bg,
               borderColor: statusMeta.border,
             }}
-            accessibilityLabel={`Telemetry stream status: ${statusMeta.label}`}
           >
             <View
               className="h-2 w-2 rounded-full"
@@ -193,7 +224,7 @@ export default function LiveMonitorScreen() {
                 {statusMeta.label}
               </Text>
             )}
-          </View>
+          </Pressable>
 
           {connectionStatus === "disconnected" ? (
             <Pressable
@@ -213,6 +244,44 @@ export default function LiveMonitorScreen() {
           ) : null}
         </View>
       </View>
+
+      {/* Expandable Live System Heartbeat Drawer */}
+      {showSystemDrawer ? (
+        <View
+          style={{
+            backgroundColor: "rgba(8, 12, 22, 0.90)",
+            borderTopColor: "rgba(255, 255, 255, 0.08)",
+          }}
+          className="flex-row flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#06B6D4]/35 px-4 py-3"
+        >
+          <View className="flex-row items-center gap-2">
+            <Cpu size={15} color="#22D3EE" />
+            <Text className="text-xs font-bold text-[#F9FAFB]">
+              Backend Runtime Telemetry:
+            </Text>
+            <Text className="font-mono text-xs text-[#6EE7B7]">
+              {healthQuery.data?.models_loaded ? "4 Models Armed" : "Checking Models"}
+            </Text>
+            <Text className="font-mono text-xs text-[#94A3B8]">
+              · Engine: {(healthQuery.data?.mode ?? captureMode).toUpperCase()} · {alerts.length} alerts in live buffer
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => {
+              void hydrateInitial();
+              void healthQuery.refetch();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Sync dashboard state with FastAPI backend"
+            className="flex-row items-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#04070E] px-2.5 py-1"
+          >
+            <RefreshCw size={12} color="#67E8F9" />
+            <Text className="text-[11px] font-bold text-[#67E8F9]">
+              Sync Now
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
 
       {/* Error Alert Banner */}
       {lastError ? (
@@ -247,8 +316,17 @@ export default function LiveMonitorScreen() {
         </View>
       ) : null}
 
-      {/* KPI Cards & Severity Breakdown */}
-      <SeverityCards stats={stats} />
+      {/* KPI Cards & Interactive Severity Breakdown */}
+      <SeverityCards
+        stats={stats}
+        activeFilter={severityFilter}
+        onFilterSeverity={setSeverityFilter}
+        onInspectFlagged={() => {
+          if (alerts.length > 0) {
+            setSelectedAlert(alerts[0]);
+          }
+        }}
+      />
 
       {/* Live Capture Controls */}
       <LiveCaptureControls
@@ -259,10 +337,10 @@ export default function LiveMonitorScreen() {
         onClearAlerts={() => void clearStoredAlerts()}
       />
 
-      {/* Real-time Throughput Chart */}
+      {/* Interactive Real-time Throughput Chart */}
       <ThroughputChart data={throughputHistory} stats={stats} />
 
-      {/* Attack Family Breakdown & Top Flagged Hosts */}
+      {/* Interactive Attack Family Breakdown & Top Flagged Hosts */}
       <AttackBreakdownCard
         alerts={alerts}
         stats={stats}
@@ -298,10 +376,10 @@ export default function LiveMonitorScreen() {
                 style={{
                   backgroundColor: isSelected
                     ? visual?.bg ?? "rgba(6, 182, 212, 0.18)"
-                    : "#111827",
+                    : "rgba(8, 12, 22, 0.90)",
                   borderColor: isSelected
                     ? visual?.border ?? "rgba(6, 182, 212, 0.55)"
-                    : "#1F2937",
+                    : "#1E293B",
                 }}
               >
                 {Icon ? (
@@ -332,8 +410,20 @@ export default function LiveMonitorScreen() {
   );
 
   const renderEmpty = () => (
-    <View
-      style={{ backgroundColor: "rgba(13, 20, 36, 0.84)" }}
+    <Pressable
+      onPress={() => {
+        if (severityFilter !== "ALL") {
+          setSeverityFilter("ALL");
+        } else {
+          void hydrateInitial();
+        }
+      }}
+      accessibilityRole="button"
+      accessibilityLabel="Refresh or reset live feed view"
+      style={{
+        backgroundColor: "rgba(8, 12, 22, 0.88)",
+        borderTopColor: "rgba(255, 255, 255, 0.08)",
+      }}
       className="items-center justify-center rounded-2xl border border-dashed border-[#1E293B] px-6 py-10"
     >
       <ShieldCheck size={28} color="#10B981" />
@@ -344,10 +434,10 @@ export default function LiveMonitorScreen() {
       </Text>
       <Text className="mt-1 text-center text-xs text-[#9CA3AF]">
         {severityFilter === "ALL"
-          ? "Listening for live network intrusions via Scapy capture, stateful signature rules, and ML/DL ensemble inference."
-          : `No ${severityFilter} alerts recorded in the live buffer.`}
+          ? "Listening for live network intrusions via Scapy capture, stateful signature rules, and ML/DL ensemble inference. Tap to resync."
+          : `No ${severityFilter} alerts recorded in the live buffer. Tap to show all severities.`}
       </Text>
-    </View>
+    </Pressable>
   );
 
   return (

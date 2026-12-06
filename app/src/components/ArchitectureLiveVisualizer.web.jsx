@@ -925,6 +925,19 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
     [nodes, selectedNodeId]
   );
 
+  const handleInspectEvent = ev => {
+    setSelectedNodeId('responder');
+    setNodes(prev => ({
+      ...prev,
+      responder: {
+        ...prev.responder,
+        status: ev.action || 'PASS',
+        latency_ms: ev.latency_ms ?? prev.responder.latency_ms,
+        last_packet: ev,
+      },
+    }));
+  };
+
   const latestMetrics = sparkPoints[sparkPoints.length - 1] ?? { anomaly: 0, pps: 0 };
 
   return (
@@ -1305,16 +1318,23 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               eventLog.map(ev => {
                 const badge = STATUS_STYLE[ev.action] || STATUS_STYLE.PASS;
                 return (
-                  <div
+                  <button
                     key={ev.id}
+                    type="button"
+                    onClick={() => handleInspectEvent(ev)}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                       gap: 6,
-                      padding: '4px 6px',
+                      width: '100%',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      fontFamily: MONO_FONT,
+                      padding: '5px 8px',
                       borderRadius: 6,
                       backgroundColor: '#0A0E16',
+                      border: '1px solid #131C2B',
                       borderLeft: `2px solid ${badge.text}`,
                     }}
                   >
@@ -1337,7 +1357,7 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
                     >
                       {ev.action}
                     </span>
-                  </div>
+                  </button>
                 );
               })
             )}

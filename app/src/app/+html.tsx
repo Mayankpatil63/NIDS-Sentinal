@@ -6,7 +6,7 @@ export default function RootHtml({ children }: PropsWithChildren) {
     <html
       lang="en"
       className="dark"
-      style={{ colorScheme: "dark", backgroundColor: "#090D16" }}
+      style={{ colorScheme: "dark", backgroundColor: "#020306" }}
     >
       <head>
         <meta charSet="utf-8" />
@@ -27,7 +27,7 @@ export default function RootHtml({ children }: PropsWithChildren) {
       </head>
       <body
         style={{
-          backgroundColor: "#090D16",
+          backgroundColor: "#020306",
           color: "#F9FAFB",
           fontFamily: "'Roboto', ui-sans-serif, system-ui, -apple-system, sans-serif",
         }}

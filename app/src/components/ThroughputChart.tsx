@@ -1,7 +1,7 @@
 import React, { Component, useMemo, useState } from "react";
-import { LayoutChangeEvent, Text, View } from "react-native";
+import { LayoutChangeEvent, Pressable, Text, View } from "react-native";
 import { LineChart } from "react-native-gifted-charts";
-import { Activity } from "lucide-react-native";
+import { Activity, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { formatBytesPerSec } from "@/lib/format";
 import type { ThroughputPoint, TrafficStat } from "@/types/nids";
 
@@ -28,6 +28,9 @@ class ChartErrorBoundary extends Component<
 
 export function ThroughputChart({ data, stats }: ThroughputChartProps) {
   const [containerWidth, setContainerWidth] = useState<number>(360);
+  const [metricMode, setMetricMode] = useState<"packets" | "threats">("packets");
+  const [windowSpan, setWindowSpan] = useState<10 | 20 | 30>(30);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const nextWidth = Math.round(event.nativeEvent.layout.width);
@@ -36,31 +39,44 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
     }
   };
 
+  const visibleData = useMemo(() => data.slice(-windowSpan), [data, windowSpan]);
+
   const chartData = useMemo(() => {
-    if (data.length === 0) return [];
+    if (visibleData.length === 0) return [];
     const points =
-      data.length === 1
-        ? [{ label: "", value: 0, threats: 0 }, ...data]
-        : data;
+      visibleData.length === 1
+        ? [{ label: "", value: 0, threats: 0 }, ...visibleData]
+        : visibleData;
 
     return points.map((pt, idx) => {
       const showLabel =
         idx === 0 ||
         idx === points.length - 1 ||
         idx % Math.max(1, Math.floor(points.length / 4)) === 0;
+      const metricValue = metricMode === "threats" ? pt.threats : pt.value;
       return {
-        value: pt.value,
+        value: metricValue,
         label: showLabel ? pt.label : "",
-        dataPointColor: pt.threats > 0 ? "#EF4444" : "#06B6D4",
+        dataPointColor:
+          metricMode === "threats" || pt.threats > 0 ? "#EF4444" : "#06B6D4",
       };
     });
-  }, [data]);
+  }, [metricMode, visibleData]);
 
-  const peakPps = useMemo(() => {
+  const peakVal = useMemo(() => {
     if (chartData.length === 0) return 20;
     const maxVal = Math.max(...chartData.map((d) => d.value));
-    return Math.max(20, Math.ceil(maxVal * 1.25));
-  }, [chartData]);
+    return Math.max(metricMode === "threats" ? 5 : 20, Math.ceil(maxVal * 1.25));
+  }, [chartData, metricMode]);
+
+  const activePointIndex = useMemo(() => {
+    if (visibleData.length === 0) return null;
+    if (selectedIndex === null) return visibleData.length - 1;
+    return Math.min(Math.max(0, selectedIndex), visibleData.length - 1);
+  }, [selectedIndex, visibleData.length]);
+
+  const inspectedPoint =
+    activePointIndex !== null ? visibleData[activePointIndex] : null;
 
   const innerChartWidth = Math.max(220, containerWidth - 84);
   const pointCount = Math.max(chartData.length, 2);
@@ -69,17 +85,35 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
     Math.floor((innerChartWidth - 32) / Math.max(1, pointCount - 1))
   );
 
+  const lineColor = metricMode === "threats" ? "#EF4444" : "#06B6D4";
+  const startFill =
+    metricMode === "threats"
+      ? "rgba(239, 68, 68, 0.30)"
+      : "rgba(6, 182, 212, 0.30)";
+  const endFill =
+    metricMode === "threats"
+      ? "rgba(239, 68, 68, 0.02)"
+      : "rgba(6, 182, 212, 0.02)";
+
   const fallbackBars = (
-    <View className="h-[180px] flex-row items-end gap-1 rounded-lg border border-[#1F2937] bg-[#090D16]/60 p-3">
-      {data.map((pt, idx) => {
-        const pct = Math.max(8, Math.min(100, Math.round((pt.value / peakPps) * 100)));
+    <View className="h-[180px] flex-row items-end gap-1 rounded-lg border border-[#1E293B] bg-[#04070E] p-3">
+      {visibleData.map((pt, idx) => {
+        const val = metricMode === "threats" ? pt.threats : pt.value;
+        const pct = Math.max(8, Math.min(100, Math.round((val / peakVal) * 100)));
+        const isPicked = activePointIndex === idx;
         return (
-          <View
+          <Pressable
             key={`${pt.label}-${idx}`}
+            onPress={() => setSelectedIndex(idx)}
+            accessibilityRole="button"
+            accessibilityLabel={`Inspect telemetry interval ${pt.label || idx + 1}`}
             className="flex-1 rounded-t"
             style={{
               height: `${pct}%`,
-              backgroundColor: pt.threats > 0 ? "#EF4444" : "#06B6D4",
+              backgroundColor: pt.threats > 0 || metricMode === "threats" ? "#EF4444" : "#06B6D4",
+              opacity: isPicked ? 1 : 0.72,
+              borderTopWidth: isPicked ? 2 : 0,
+              borderTopColor: "#F8FAFC",
             }}
           />
         );
@@ -90,43 +124,112 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
   return (
     <View
       onLayout={handleLayout}
-      style={{ backgroundColor: "rgba(13, 20, 36, 0.84)" }}
+      style={{
+        backgroundColor: "rgba(8, 12, 22, 0.88)",
+        borderTopColor: "rgba(255, 255, 255, 0.08)",
+      }}
       className="rounded-2xl border border-[#1E293B] p-4"
     >
       <View className="mb-3 flex-row flex-wrap items-center justify-between gap-2">
         <View className="flex-row items-center gap-2">
           <View className="h-8 w-8 items-center justify-center rounded-lg bg-[#06B6D4]/15">
-            <Activity size={17} color="#06B6D4" />
+            <Activity size={17} color="#22D3EE" />
           </View>
           <View>
             <Text className="text-sm font-bold text-[#F9FAFB]">
               Live Traffic Throughput
             </Text>
             <Text className="text-xs text-[#9CA3AF]">
-              Packets/sec rolling window ({data.length}/30 intervals)
+              {metricMode === "threats" ? "Threat detections" : "Packets/sec"} · {visibleData.length}/{windowSpan} intervals
             </Text>
           </View>
         </View>
 
-        <View className="flex-row items-center gap-4">
-          <View className="items-end">
-            <Text className="text-xs text-[#9CA3AF]">Rate</Text>
-            <Text className="text-sm font-bold text-[#67E8F9]">
-              {Math.round(stats?.packets_per_sec ?? 0)} pkt/s
-            </Text>
+        <View className="flex-row flex-wrap items-center gap-3">
+          {/* Interactive Metric & Window Toggles */}
+          <View className="flex-row items-center gap-1 rounded-lg border border-[#1E293B] bg-[#04070E] p-0.5">
+            {(["packets", "threats"] as const).map((mode) => {
+              const selected = metricMode === mode;
+              return (
+                <Pressable
+                  key={mode}
+                  onPress={() => setMetricMode(mode)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  className="rounded-md px-2.5 py-1"
+                  style={{
+                    backgroundColor: selected
+                      ? mode === "threats"
+                        ? "rgba(239, 68, 68, 0.22)"
+                        : "rgba(6, 182, 212, 0.20)"
+                      : "transparent",
+                  }}
+                >
+                  <Text
+                    className="text-[11px] font-bold"
+                    style={{
+                      color: selected
+                        ? mode === "threats"
+                          ? "#FCA5A5"
+                          : "#67E8F9"
+                        : "#94A3B8",
+                    }}
+                  >
+                    {mode === "packets" ? "Pkt/s" : "Threats"}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
-          <View className="items-end">
-            <Text className="text-xs text-[#9CA3AF]">Bandwidth</Text>
-            <Text className="text-sm font-bold text-[#D1D5DB]">
-              {formatBytesPerSec(stats?.bytes_per_sec ?? 0)}
-            </Text>
+
+          <View className="flex-row items-center gap-1 rounded-lg border border-[#1E293B] bg-[#04070E] p-0.5">
+            {([10, 20, 30] as const).map((span) => {
+              const selected = windowSpan === span;
+              return (
+                <Pressable
+                  key={span}
+                  onPress={() => {
+                    setWindowSpan(span);
+                    setSelectedIndex(null);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  className="rounded-md px-2 py-1"
+                  style={{
+                    backgroundColor: selected ? "rgba(56, 189, 248, 0.20)" : "transparent",
+                  }}
+                >
+                  <Text
+                    className="font-mono text-[11px] font-bold"
+                    style={{ color: selected ? "#67E8F9" : "#94A3B8" }}
+                  >
+                    {span}t
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View className="flex-row items-center gap-3">
+            <View className="items-end">
+              <Text className="text-[10px] uppercase text-[#9CA3AF]">Rate</Text>
+              <Text className="text-sm font-bold text-[#67E8F9]">
+                {Math.round(stats?.packets_per_sec ?? 0)} pkt/s
+              </Text>
+            </View>
+            <View className="items-end">
+              <Text className="text-[10px] uppercase text-[#9CA3AF]">Bandwidth</Text>
+              <Text className="text-sm font-bold text-[#D1D5DB]">
+                {formatBytesPerSec(stats?.bytes_per_sec ?? 0)}
+              </Text>
+            </View>
           </View>
         </View>
       </View>
 
       {chartData.length === 0 ? (
-        <View className="h-[180px] items-center justify-center rounded-lg border border-dashed border-[#1F2937] bg-[#090D16]/60 px-4">
-          <Activity size={24} color="#06B6D4" />
+        <View className="h-[180px] items-center justify-center rounded-lg border border-dashed border-[#1E293B] bg-[#04070E]/70 px-4">
+          <Activity size={24} color="#22D3EE" />
           <Text className="mt-2 text-sm font-semibold text-[#D1D5DB]">
             Awaiting Packet Telemetry
           </Text>
@@ -136,50 +239,125 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
           </Text>
         </View>
       ) : (
-        <View className="overflow-hidden pt-2 pb-10">
-          <ChartErrorBoundary fallback={fallbackBars}>
-            <LineChart
-              data={chartData}
-              width={innerChartWidth}
-              height={170}
-              maxValue={peakPps}
-              noOfSections={4}
-              areaChart
-              curved
-              isAnimated={false}
-              spacing={computedSpacing}
-              initialSpacing={12}
-              endSpacing={12}
-              color="#06B6D4"
-              thickness={2.5}
-              startFillColor="rgba(6, 182, 212, 0.30)"
-              endFillColor="rgba(6, 182, 212, 0.02)"
-              startOpacity={0.9}
-              endOpacity={0.1}
-              hideDataPoints={chartData.length > 18}
-              dataPointsRadius={3}
-              dataPointsColor="#06B6D4"
-              rulesType="dashed"
-              rulesColor="#1F2937"
-              dashWidth={4}
-              dashGap={4}
-              xAxisColor="#1F2937"
-              yAxisColor="#1F2937"
-              yAxisThickness={1}
-              xAxisThickness={1}
-              yAxisLabelWidth={42}
-              xAxisLabelsHeight={26}
-              xAxisLabelsVerticalShift={4}
-              yAxisTextStyle={{ color: "#9CA3AF", fontSize: 11 }}
-              xAxisLabelTextStyle={{
-                color: "#9CA3AF",
-                fontSize: 10,
-                width: 44,
-                textAlign: "center",
-              }}
-              disableScroll
-            />
-          </ChartErrorBoundary>
+        <View className="gap-2">
+          <View className="overflow-hidden pt-2 pb-6">
+            <ChartErrorBoundary fallback={fallbackBars}>
+              <LineChart
+                data={chartData}
+                width={innerChartWidth}
+                height={170}
+                maxValue={peakVal}
+                noOfSections={4}
+                areaChart
+                curved
+                isAnimated={false}
+                spacing={computedSpacing}
+                initialSpacing={12}
+                endSpacing={12}
+                color={lineColor}
+                thickness={2.5}
+                startFillColor={startFill}
+                endFillColor={endFill}
+                startOpacity={0.9}
+                endOpacity={0.1}
+                hideDataPoints={chartData.length > 18}
+                dataPointsRadius={3.5}
+                dataPointsColor={lineColor}
+                rulesType="dashed"
+                rulesColor="#1E293B"
+                dashWidth={4}
+                dashGap={4}
+                xAxisColor="#1E293B"
+                yAxisColor="#1E293B"
+                yAxisThickness={1}
+                xAxisThickness={1}
+                yAxisLabelWidth={42}
+                xAxisLabelsHeight={26}
+                xAxisLabelsVerticalShift={4}
+                yAxisTextStyle={{ color: "#9CA3AF", fontSize: 11 }}
+                xAxisLabelTextStyle={{
+                  color: "#9CA3AF",
+                  fontSize: 10,
+                  width: 44,
+                  textAlign: "center",
+                }}
+                disableScroll
+              />
+            </ChartErrorBoundary>
+          </View>
+
+          {/* Interactive Interval Scrubber & Inspector Bar */}
+          {inspectedPoint ? (
+            <View className="flex-row flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1E293B] bg-[#04070E] px-3 py-2">
+              <View className="flex-row items-center gap-2">
+                <Text className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Interval Inspector
+                </Text>
+                <Text className="font-mono text-xs font-bold text-[#F8FAFC]">
+                  {inspectedPoint.label || `Tick #${(activePointIndex ?? 0) + 1}`}
+                </Text>
+                <Text className="font-mono text-xs text-[#67E8F9]">
+                  {inspectedPoint.value} pkt/s
+                </Text>
+                <Text
+                  className="font-mono text-xs font-semibold"
+                  style={{
+                    color: inspectedPoint.threats > 0 ? "#FCA5A5" : "#6EE7B7",
+                  }}
+                >
+                  {inspectedPoint.threats} threats
+                </Text>
+              </View>
+
+              <View className="flex-row items-center gap-1.5">
+                <Pressable
+                  onPress={() =>
+                    setSelectedIndex((prev) => {
+                      const base = prev ?? visibleData.length - 1;
+                      return Math.max(0, base - 1);
+                    })
+                  }
+                  disabled={(activePointIndex ?? 0) <= 0}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous telemetry interval"
+                  className="rounded-md border border-[#1E293B] bg-[#0B1221] p-1"
+                  style={{ opacity: (activePointIndex ?? 0) <= 0 ? 0.4 : 1 }}
+                >
+                  <ChevronLeft size={14} color="#D1D5DB" />
+                </Pressable>
+                <Pressable
+                  onPress={() =>
+                    setSelectedIndex((prev) => {
+                      const base = prev ?? visibleData.length - 1;
+                      return Math.min(visibleData.length - 1, base + 1);
+                    })
+                  }
+                  disabled={(activePointIndex ?? 0) >= visibleData.length - 1}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next telemetry interval"
+                  className="rounded-md border border-[#1E293B] bg-[#0B1221] p-1"
+                  style={{
+                    opacity:
+                      (activePointIndex ?? 0) >= visibleData.length - 1 ? 0.4 : 1,
+                  }}
+                >
+                  <ChevronRight size={14} color="#D1D5DB" />
+                </Pressable>
+                {selectedIndex !== null ? (
+                  <Pressable
+                    onPress={() => setSelectedIndex(null)}
+                    accessibilityRole="button"
+                    accessibilityLabel="Jump to latest live interval"
+                    className="rounded-md border border-[#06B6D4]/45 bg-[#06B6D4]/15 px-2 py-0.5"
+                  >
+                    <Text className="text-[10px] font-bold text-[#67E8F9]">
+                      LIVE
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
         </View>
       )}
     </View>

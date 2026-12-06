@@ -10,9 +10,9 @@ module.exports = {
       },
       colors: {
         soc: {
-          bg: "#090D16",
-          card: "#111827",
-          border: "#1F2937",
+          bg: "#020306",
+          card: "#0B1120",
+          border: "#1E293B",
           emerald: "#10B981",
           amber: "#F59E0B",
           crimson: "#EF4444",

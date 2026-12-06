@@ -1,6 +1,7 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import {
+  ChevronRight,
   Flame,
   KeyRound,
   Radar,
@@ -65,6 +66,7 @@ export function AttackBreakdownCard({
 }: AttackBreakdownCardProps) {
   const { width } = useWindowDimensions();
   const isWide = width >= 900;
+  const [selectedFamily, setSelectedFamily] = useState<string | null>(null);
 
   const familyRows = useMemo(() => {
     const counts: Record<string, number> = {
@@ -92,6 +94,17 @@ export function AttackBreakdownCard({
       meta: FAMILY_META[family] ?? FAMILY_META.Anomaly,
     }));
   }, [alerts, stats?.family_counts]);
+
+  const latestByFamily = useMemo(() => {
+    const map = new Map<string, AlertItem>();
+    for (const a of alerts) {
+      const fam = a.attack_family || "Anomaly";
+      if (!map.has(fam)) {
+        map.set(fam, a);
+      }
+    }
+    return map;
+  }, [alerts]);
 
   const topSources = useMemo(() => {
     const byIp = new Map<
@@ -123,38 +136,60 @@ export function AttackBreakdownCard({
       .slice(0, 5);
   }, [alerts]);
 
+  const selectedFamilyAlert = selectedFamily
+    ? latestByFamily.get(selectedFamily) ?? null
+    : null;
+
   return (
     <View className={isWide ? "flex-row gap-3" : "gap-3"}>
-      {/* Attack Family Breakdown */}
+      {/* Interactive Attack Family Breakdown */}
       <View
-        style={{ backgroundColor: "rgba(13, 20, 36, 0.84)" }}
+        style={{
+          backgroundColor: "rgba(8, 12, 22, 0.88)",
+          borderTopColor: "rgba(255, 255, 255, 0.08)",
+        }}
         className={`${isWide ? "flex-1" : "w-full"} rounded-2xl border border-[#1E293B] p-4`}
       >
         <View className="mb-3 flex-row items-center justify-between">
           <View className="flex-row items-center gap-2">
-            <ShieldAlert size={16} color="#06B6D4" />
+            <ShieldAlert size={16} color="#22D3EE" />
             <Text className="text-sm font-bold text-[#F9FAFB]">
               Attack Family Breakdown
             </Text>
           </View>
           <Text className="text-xs text-[#9CA3AF]">
-            Multiclass RF + Rules
+            Tap family to inspect
           </Text>
         </View>
 
         {familyRows.length === 0 ? (
-          <View className="rounded-lg border border-dashed border-[#1F2937] bg-[#090D16]/60 px-3 py-6">
+          <View className="rounded-lg border border-dashed border-[#1E293B] bg-[#04070E]/75 px-3 py-6">
             <Text className="text-center text-xs text-[#9CA3AF]">
               No attack families detected yet. DoS, Probe, R2L, and U2R
               classifications will populate as live traffic is analyzed.
             </Text>
           </View>
         ) : (
-          <View className="gap-2.5">
+          <View className="gap-2">
             {familyRows.map(({ family, count, pct, meta }) => {
               const Icon = meta.icon;
+              const isSelected = selectedFamily === family;
+              const matched = latestByFamily.get(family);
               return (
-                <View key={family} className="gap-1">
+                <Pressable
+                  key={family}
+                  onPress={() =>
+                    setSelectedFamily(isSelected ? null : family)
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: isSelected }}
+                  accessibilityLabel={`Inspect ${meta.label} family alerts (${count})`}
+                  className="gap-1.5 rounded-xl border p-2.5"
+                  style={{
+                    backgroundColor: isSelected ? "#0B1324" : "#04070E",
+                    borderColor: isSelected ? meta.barBg : "#1E293B",
+                  }}
+                >
                   <View className="flex-row items-center justify-between">
                     <View className="flex-row items-center gap-1.5">
                       <Icon size={13} color={meta.color} />
@@ -178,16 +213,43 @@ export function AttackBreakdownCard({
                       }}
                     />
                   </View>
-                </View>
+                  {isSelected && matched ? (
+                    <View className="mt-1 flex-row items-center justify-between border-t border-[#1E293B] pt-1.5">
+                      <Text className="font-mono text-[11px] text-[#94A3B8]">
+                        Latest: {matched.src_ip}:{matched.src_port} -&gt; :{matched.dst_port}
+                      </Text>
+                      <Pressable
+                        onPress={() => onSelectAlert(matched)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open latest ${meta.label} alert details`}
+                        className="flex-row items-center gap-1 rounded-md border border-[#06B6D4]/45 bg-[#06B6D4]/15 px-2 py-0.5"
+                      >
+                        <Text className="text-[10px] font-bold text-[#67E8F9]">
+                          Inspect
+                        </Text>
+                        <ChevronRight size={11} color="#67E8F9" />
+                      </Pressable>
+                    </View>
+                  ) : null}
+                </Pressable>
               );
             })}
+
+            {selectedFamily && !selectedFamilyAlert ? (
+              <Text className="text-[11px] text-[#94A3B8]">
+                Historical counts recorded for {selectedFamily}; newer live frames will appear here.
+              </Text>
+            ) : null}
           </View>
         )}
       </View>
 
       {/* Top Flagged Source IPs */}
       <View
-        style={{ backgroundColor: "rgba(13, 20, 36, 0.84)" }}
+        style={{
+          backgroundColor: "rgba(8, 12, 22, 0.88)",
+          borderTopColor: "rgba(255, 255, 255, 0.08)",
+        }}
         className={`${isWide ? "flex-1" : "w-full"} rounded-2xl border border-[#1E293B] p-4`}
       >
         <View className="mb-3 flex-row items-center justify-between">

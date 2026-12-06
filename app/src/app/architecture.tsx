@@ -25,7 +25,9 @@ import Svg, {
 import {
   ArrowDown,
   BrainCircuit,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Cpu,
   Database,
   GitBranch,
@@ -437,6 +439,10 @@ export default function ArchitectureScreen() {
   const { width } = useWindowDimensions();
   const isWide = width >= 920;
   const [selectedId, setSelectedId] = useState<string>("capture");
+  const [selectedRule, setSelectedRule] = useState<string | null>("SYN_FLOOD");
+  const [selectedSafeguard, setSelectedSafeguard] = useState<string | null>(null);
+  const [dualTrackTab, setDualTrackTab] = useState<"rules" | "neural" | "fusion">("fusion");
+  const [showHeaderInspector, setShowHeaderInspector] = useState(false);
 
   const healthQuery = useQuery({
     queryKey: ["system-health"],
@@ -454,6 +460,11 @@ export default function ArchitectureScreen() {
 
   const activeStage =
     PIPELINE_STAGES.find((stage) => stage.id === selectedId) ?? PIPELINE_STAGES[0];
+  const activeStageIdx = PIPELINE_STAGES.findIndex((s) => s.id === activeStage.id);
+  const cycleStage = () => {
+    const nextIdx = (activeStageIdx + 1) % PIPELINE_STAGES.length;
+    setSelectedId(PIPELINE_STAGES[nextIdx].id);
+  };
   const health = healthQuery.data;
   const metrics = metricsQuery.data;
   const hasSystemIssue = healthQuery.isError || metricsQuery.isError;
@@ -481,15 +492,22 @@ export default function ArchitectureScreen() {
           gap: 14,
         }}
       >
-        {/* Top Brand & Status Row */}
+        {/* Top Brand & Interactive Status Row */}
         <View className="flex-row flex-wrap items-center justify-between gap-3 pt-1">
-          <View
+          <Pressable
+            onPress={() => setShowHeaderInspector((prev) => !prev)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showHeaderInspector }}
+            accessibilityLabel="Toggle architecture live engine summary"
             className="flex-row items-center gap-3 rounded-2xl border border-[#1E293B] px-3.5 py-2.5"
-            style={{ backgroundColor: "rgba(3, 6, 14, 0.96)" }}
+            style={{
+              backgroundColor: "rgba(5, 8, 16, 0.94)",
+              borderTopColor: "rgba(255, 255, 255, 0.08)",
+            }}
           >
             <View
               className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#06B6D4]/45"
-              style={{ backgroundColor: "#030712" }}
+              style={{ backgroundColor: "#020408" }}
             >
               {isFocused ? (
                 <ElectricLogo
@@ -514,18 +532,33 @@ export default function ArchitectureScreen() {
               )}
             </View>
             <View>
-              <Text className="text-xl font-black tracking-wider text-[#F9FAFB]">
-                NIDS ARCHITECTURE
-              </Text>
+              <View className="flex-row items-center gap-2">
+                <Text className="text-xl font-black tracking-wider text-[#F9FAFB]">
+                  NIDS ARCHITECTURE
+                </Text>
+                {showHeaderInspector ? (
+                  <ChevronUp size={15} color="#67E8F9" />
+                ) : (
+                  <ChevronDown size={15} color="#64748B" />
+                )}
+              </View>
               <Text className="mt-0.5 text-xs text-[#9CA3AF]">
-                Real-Time Packet Inspection, Feature Extraction & Hybrid Neural Defense
+                Real-Time Packet Inspection, Feature Extraction &amp; Hybrid Neural Defense
               </Text>
             </View>
-          </View>
+          </Pressable>
 
           <View className="flex-row flex-wrap items-center gap-2">
             {hasSystemIssue ? (
-              <View className="flex-row items-center gap-2 rounded-full border border-[#EF4444]/45 bg-[#EF4444]/15 px-3 py-1.5">
+              <Pressable
+                onPress={() => {
+                  void healthQuery.refetch();
+                  void metricsQuery.refetch();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Retry API telemetry connection"
+                className="flex-row items-center gap-2 rounded-full border border-[#EF4444]/45 bg-[#EF4444]/15 px-3 py-1.5"
+              >
                 <GlitchText
                   mode="slices"
                   trigger="always"
@@ -539,32 +572,69 @@ export default function ArchitectureScreen() {
                 >
                   API TELEMETRY ISSUE
                 </GlitchText>
-              </View>
+              </Pressable>
             ) : (
               <>
-                <View className="flex-row items-center gap-1.5 rounded-full border border-[#10B981]/40 bg-[#10B981]/15 px-3 py-1.5">
+                <Pressable
+                  onPress={() => setShowHeaderInspector((prev) => !prev)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Inspect loaded detection models status"
+                  className="flex-row items-center gap-1.5 rounded-full border border-[#10B981]/40 bg-[#10B981]/15 px-3 py-1.5"
+                >
                   <ShieldCheck size={13} color="#6EE7B7" />
                   <Text className="text-xs font-bold text-[#6EE7B7]">
                     {health?.models_loaded ? "MODELS ARMED" : "ENGINE CHECK"}
                   </Text>
-                </View>
-                <View className="flex-row items-center gap-1.5 rounded-full border border-[#06B6D4]/40 bg-[#06B6D4]/15 px-3 py-1.5">
+                </Pressable>
+                <Pressable
+                  onPress={() => setSelectedId("features")}
+                  accessibilityRole="button"
+                  accessibilityLabel="Jump to feature extractor stage"
+                  className="flex-row items-center gap-1.5 rounded-full border border-[#06B6D4]/40 bg-[#06B6D4]/15 px-3 py-1.5"
+                >
                   <Cpu size={13} color="#67E8F9" />
                   <Text className="text-xs font-bold text-[#67E8F9]">
                     {metrics ? `${metrics.feature_count} FEATURES · 5 CLASSES` : "HYBRID CORE"}
                   </Text>
-                </View>
+                </Pressable>
               </>
             )}
           </View>
         </View>
 
-        {/* Visual Hero Banner Artwork Card */}
+        {showHeaderInspector ? (
+          <View
+            style={{
+              backgroundColor: "rgba(8, 12, 22, 0.90)",
+              borderTopColor: "rgba(255, 255, 255, 0.08)",
+            }}
+            className="flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#06B6D4]/35 px-4 py-2.5"
+          >
+            <Text className="font-mono text-xs text-[#67E8F9]">
+              Capture: {(health?.mode ?? "idle").toUpperCase()} · Models:{" "}
+              {health?.models_loaded ? "RF + 1D-CNN + IsoForest Ready" : "Checking"}
+            </Text>
+            <Pressable
+              onPress={() => {
+                void healthQuery.refetch();
+                void metricsQuery.refetch();
+              }}
+              accessibilityRole="button"
+              className="rounded-lg border border-[#1E293B] bg-[#04070E] px-2.5 py-1"
+            >
+              <Text className="text-[11px] font-bold text-[#6EE7B7]">
+                Refresh Status
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {/* Interactive Visual Hero Banner Artwork Card */}
         <View
           className="overflow-hidden rounded-2xl border border-[#06B6D4]/30"
           style={{
-            height: isWide ? 240 : 200,
-            backgroundColor: "#040812",
+            height: isWide ? 245 : 210,
+            backgroundColor: "#03050B",
           }}
         >
           <Image
@@ -580,9 +650,9 @@ export default function ArchitectureScreen() {
           />
           <LinearGradient
             colors={[
-              "rgba(4, 8, 18, 0.15)",
-              "rgba(4, 8, 18, 0.55)",
-              "rgba(4, 8, 18, 0.96)",
+              "rgba(2, 4, 9, 0.14)",
+              "rgba(2, 4, 9, 0.56)",
+              "rgba(2, 4, 9, 0.96)",
             ]}
             locations={[0, 0.48, 1]}
             style={{
@@ -593,11 +663,19 @@ export default function ArchitectureScreen() {
           >
             <View className="flex-row flex-wrap items-end justify-between gap-3">
               <View className="max-w-[700px]">
-                <View className="mb-1.5 flex-row items-center gap-1.5 self-start rounded-full border border-[#06B6D4]/45 bg-[#06B6D4]/15 px-2.5 py-0.5">
-                  <Sparkles size={11} color="#67E8F9" />
-                  <Text className="text-[10px] font-extrabold uppercase tracking-widest text-[#67E8F9]">
-                    HYBRID MULTI-STAGE ENGINE
-                  </Text>
+                <View className="mb-1.5 flex-row flex-wrap items-center gap-2">
+                  <Pressable
+                    onPress={cycleStage}
+                    accessibilityRole="button"
+                    accessibilityLabel="Step to next NIDS pipeline stage"
+                    className="flex-row items-center gap-1.5 rounded-full border border-[#06B6D4]/55 bg-[#06B6D4]/20 px-2.5 py-0.5"
+                  >
+                    <Sparkles size={11} color="#67E8F9" />
+                    <Text className="text-[10px] font-extrabold uppercase tracking-widest text-[#67E8F9]">
+                      STAGE {activeStage.step}/05 · NEXT STAGE
+                    </Text>
+                    <ChevronRight size={11} color="#67E8F9" />
+                  </Pressable>
                 </View>
                 <Text className="text-lg font-black text-[#F9FAFB]">
                   Zero-Blindspot Intrusion Detection Blueprint
@@ -609,15 +687,25 @@ export default function ArchitectureScreen() {
 
               {metrics ? (
                 <View className="flex-row gap-2">
-                  <View className="rounded-xl border border-[#1E293B] bg-[#060A14]/90 px-3 py-2">
+                  <Pressable
+                    onPress={() => setSelectedId("detection")}
+                    accessibilityRole="button"
+                    accessibilityLabel="Inspect 1D-CNN detection stage"
+                    className="rounded-xl border border-[#1E293B] bg-[#04070E]/90 px-3 py-2"
+                  >
                     <Text className="text-[10px] font-bold uppercase text-[#9CA3AF]">
                       1D-CNN Acc
                     </Text>
                     <Text className="text-base font-black text-[#67E8F9]">
                       {formatPercent(metrics.cnn_accuracy)}
                     </Text>
-                  </View>
-                  <View className="rounded-xl border border-[#1E293B] bg-[#060A14]/90 px-3 py-2">
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setSelectedId("detection")}
+                    accessibilityRole="button"
+                    accessibilityLabel="Inspect holdout AUC detection stage"
+                    className="rounded-xl border border-[#1E293B] bg-[#04070E]/90 px-3 py-2"
+                  >
                     <Text className="text-[10px] font-bold uppercase text-[#9CA3AF]">
                       Holdout AUC
                     </Text>
@@ -626,7 +714,7 @@ export default function ArchitectureScreen() {
                         ? formatPercent(metrics.holdout_cnn_auc)
                         : "N/A"}
                     </Text>
-                  </View>
+                  </Pressable>
                 </View>
               ) : null}
             </View>
@@ -635,7 +723,7 @@ export default function ArchitectureScreen() {
 
         {/* Interactive Pipeline Topology + 5 Stage Selector */}
         <LinearGradient
-          colors={["rgba(15, 23, 42, 0.88)", "rgba(8, 13, 24, 0.94)"]}
+          colors={["rgba(10, 15, 28, 0.90)", "rgba(5, 8, 16, 0.95)"]}
           className="rounded-2xl border border-[#1E293B] p-4"
         >
           <View className="mb-3 flex-row flex-wrap items-center justify-between gap-2">
@@ -774,15 +862,15 @@ export default function ArchitectureScreen() {
           </View>
         </LinearGradient>
 
-        {/* Dual-Core Visual Showcase + Ensemble Math */}
+        {/* Interactive Dual-Core Visual Showcase + Ensemble Math */}
         <View className={isWide ? "flex-row gap-3.5" : "gap-3.5"}>
-          {/* Visual Isometric Illustration of Dual Detection */}
+          {/* Interactive Visual Isometric Illustration of Dual Detection */}
           <View
             className="overflow-hidden rounded-2xl border border-[#10B981]/30"
             style={{
               flex: isWide ? 1 : undefined,
-              minHeight: 280,
-              backgroundColor: "#040812",
+              minHeight: 300,
+              backgroundColor: "#03050B",
             }}
           >
             <Image
@@ -798,34 +886,68 @@ export default function ArchitectureScreen() {
             />
             <LinearGradient
               colors={[
-                "rgba(4, 8, 18, 0.08)",
-                "rgba(4, 8, 18, 0.45)",
-                "rgba(4, 8, 18, 0.95)",
+                "rgba(2, 4, 9, 0.08)",
+                "rgba(2, 4, 9, 0.50)",
+                "rgba(2, 4, 9, 0.97)",
               ]}
-              locations={[0, 0.55, 1]}
+              locations={[0, 0.5, 1]}
               style={{
                 flex: 1,
                 justifyContent: "flex-end",
                 padding: 16,
               }}
             >
-              <View className="self-start rounded-full border border-[#10B981]/45 bg-[#10B981]/15 px-2.5 py-0.5">
-                <Text className="text-[10px] font-extrabold uppercase tracking-wider text-[#6EE7B7]">
-                  DUAL DETECTION TRACKS
-                </Text>
+              <View className="mb-2 flex-row flex-wrap gap-1.5">
+                {([
+                  { id: "rules", label: "Signature Track", color: "#FCD34D" },
+                  { id: "neural", label: "Neural Track", color: "#6EE7B7" },
+                  { id: "fusion", label: "Fusion Gate", color: "#67E8F9" },
+                ] as const).map((tab) => {
+                  const selected = dualTrackTab === tab.id;
+                  return (
+                    <Pressable
+                      key={tab.id}
+                      onPress={() => setDualTrackTab(tab.id)}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      className="rounded-full border px-2.5 py-0.5"
+                      style={{
+                        backgroundColor: selected
+                          ? "rgba(8, 12, 22, 0.92)"
+                          : "rgba(4, 7, 14, 0.65)",
+                        borderColor: selected ? tab.color : "#334155",
+                      }}
+                    >
+                      <Text
+                        className="text-[10px] font-extrabold uppercase tracking-wider"
+                        style={{ color: selected ? tab.color : "#94A3B8" }}
+                      >
+                        {tab.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
-              <Text className="mt-1.5 text-base font-extrabold text-[#F9FAFB]">
-                Stateful Rules + Neural Core Fusion
+              <Text className="text-base font-extrabold text-[#F9FAFB]">
+                {dualTrackTab === "rules"
+                  ? "Track A · Stateful Signature Deques"
+                  : dualTrackTab === "neural"
+                  ? "Track B · RF + 1D-CNN + IsoForest"
+                  : "Stateful Rules + Neural Core Fusion"}
               </Text>
               <Text className="mt-0.5 text-xs leading-4 text-[#CBD5E1]">
-                Deterministic signature counters run side-by-side with Random Forest, 1D-CNN, and Isolation Forest before converging inside the Alert Correlator.
+                {dualTrackTab === "rules"
+                  ? "Deterministic O(1) sliding time windows flag SYN floods (5s), port sweeps (10s), and ICMP host scans (10s) with zero ML lag."
+                  : dualTrackTab === "neural"
+                  ? "Scores 45-dim NSL-KDD tensors across Random Forest multiclass, PyTorch 1D-CNN sequence weights, and Isolation Forest novelty."
+                  : "Deterministic signature counters run side-by-side with Random Forest, 1D-CNN, and Isolation Forest before converging inside the Alert Correlator."}
               </Text>
             </LinearGradient>
           </View>
 
-          {/* Ensemble Math & Live Benchmarks */}
+          {/* Ensemble Math & Interactive Signature Rules */}
           <LinearGradient
-            colors={["rgba(15, 23, 42, 0.88)", "rgba(8, 13, 24, 0.94)"]}
+            colors={["rgba(10, 15, 28, 0.90)", "rgba(5, 8, 16, 0.95)"]}
             style={{ flex: isWide ? 1.15 : undefined }}
             className="rounded-2xl border border-[#1E293B] p-4"
           >
@@ -837,11 +959,16 @@ export default function ArchitectureScreen() {
                 </Text>
               </View>
               {metricsQuery.isLoading ? (
-                <ActivityIndicator size="small" color="#06B6D4" />
+                <ActivityIndicator size="small" color="#22D3EE" />
               ) : null}
             </View>
 
-            <View className="mt-3 gap-2 rounded-xl border border-[#1E293B] bg-[#040812]/90 p-3">
+            <Pressable
+              onPress={() => setSelectedId("correlator")}
+              accessibilityRole="button"
+              accessibilityLabel="Inspect correlator decision gate stage"
+              className="mt-3 gap-2 rounded-xl border border-[#1E293B] bg-[#04070E]/95 p-3"
+            >
               <Text className="text-xs font-semibold text-[#67E8F9]">
                 Weighted Binary Score = 0.4 × RF_Binary + 0.6 × 1D-CNN
               </Text>
@@ -851,11 +978,15 @@ export default function ArchitectureScreen() {
               <Text className="text-xs text-[#E2E8F0]">
                 • Isolation Forest maps outlier score via 1 / (1 + exp(8 × decision_score)).
               </Text>
-            </View>
+            </Pressable>
 
             {metrics ? (
               <View className="mt-3 flex-row flex-wrap gap-2">
-                <View className="min-w-[130px] flex-1 rounded-xl border border-[#1E293B] bg-[#040812]/90 p-3">
+                <Pressable
+                  onPress={() => setSelectedId("features")}
+                  accessibilityRole="button"
+                  className="min-w-[130px] flex-1 rounded-xl border border-[#1E293B] bg-[#04070E]/95 p-3"
+                >
                   <Text className="text-[10px] font-bold uppercase text-[#9CA3AF]">
                     Dataset
                   </Text>
@@ -865,8 +996,12 @@ export default function ArchitectureScreen() {
                   <Text className="text-[11px] text-[#9CA3AF]">
                     {formatCompactNumber(metrics.train_samples)} train rows
                   </Text>
-                </View>
-                <View className="min-w-[130px] flex-1 rounded-xl border border-[#1E293B] bg-[#040812]/90 p-3">
+                </Pressable>
+                <Pressable
+                  onPress={() => setSelectedId("detection")}
+                  accessibilityRole="button"
+                  className="min-w-[130px] flex-1 rounded-xl border border-[#1E293B] bg-[#04070E]/95 p-3"
+                >
                   <Text className="text-[10px] font-bold uppercase text-[#9CA3AF]">
                     RF + 1D-CNN Val
                   </Text>
@@ -880,11 +1015,11 @@ export default function ArchitectureScreen() {
                       ? formatPercent(metrics.isolation_forest_auc)
                       : "N/A"}
                   </Text>
-                </View>
+                </Pressable>
               </View>
             ) : null}
 
-            {/* Stateful Rule Matrix inside right column */}
+            {/* Interactive Stateful Rule Matrix */}
             <View className="mt-3 gap-2">
               <View className="flex-row items-center justify-between">
                 <View className="flex-row items-center gap-1.5">
@@ -894,70 +1029,127 @@ export default function ArchitectureScreen() {
                   </Text>
                 </View>
                 <Text className="text-[11px] text-[#9CA3AF]">
-                  2.5s cooldown dedup
+                  Tap rule to expand
                 </Text>
               </View>
-              {RULE_TABLE.map((item) => (
-                <View
-                  key={item.rule}
-                  className="rounded-xl border border-[#1E293B] bg-[#040812]/90 px-3 py-2"
-                >
-                  <View className="flex-row items-center justify-between">
-                    <Text
-                      className="text-xs font-extrabold tracking-wide"
-                      style={{ color: item.color }}
-                    >
-                      {item.rule} · {item.severity}
+              {RULE_TABLE.map((item) => {
+                const isOpen = selectedRule === item.rule;
+                return (
+                  <Pressable
+                    key={item.rule}
+                    onPress={() => setSelectedRule(isOpen ? null : item.rule)}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: isOpen }}
+                    className="rounded-xl border px-3 py-2"
+                    style={{
+                      backgroundColor: isOpen ? "#081020" : "#04070E",
+                      borderColor: isOpen ? item.color : "#1E293B",
+                    }}
+                  >
+                    <View className="flex-row items-center justify-between">
+                      <Text
+                        className="text-xs font-extrabold tracking-wide"
+                        style={{ color: item.color }}
+                      >
+                        {item.rule} · {item.severity}
+                      </Text>
+                      <Text className="text-[11px] font-semibold text-[#9CA3AF]">
+                        {item.family} ({item.window})
+                      </Text>
+                    </View>
+                    <Text className="mt-0.5 text-[11px] text-[#CBD5E1]">
+                      {item.threshold}
                     </Text>
-                    <Text className="text-[11px] font-semibold text-[#9CA3AF]">
-                      {item.family} ({item.window})
-                    </Text>
-                  </View>
-                  <Text className="mt-0.5 text-[11px] text-[#CBD5E1]">
-                    {item.threshold}
-                  </Text>
-                </View>
-              ))}
+                    {isOpen ? (
+                      <Text className="mt-1.5 border-t border-[#1E293B] pt-1.5 font-mono text-[10px] text-[#94A3B8]">
+                        Evaluated in backend/detection/rules.py · Deduplicated per (src_ip, family, rule) over 2.5s cooldown.
+                      </Text>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
             </View>
           </LinearGradient>
         </View>
 
-        {/* System Safeguards & Transport Strip */}
+        {/* Interactive System Safeguards & Transport Strip */}
         <LinearGradient
-          colors={["rgba(15, 23, 42, 0.88)", "rgba(8, 13, 24, 0.94)"]}
+          colors={["rgba(10, 15, 28, 0.90)", "rgba(5, 8, 16, 0.95)"]}
           className="rounded-2xl border border-[#1E293B] p-4"
         >
-          <View className="flex-row items-center gap-2">
-            <Layers size={16} color="#38BDF8" />
-            <Text className="text-sm font-bold text-[#F9FAFB]">
-              Runtime Safeguards & API Transport
+          <View className="flex-row items-center justify-between gap-2">
+            <View className="flex-row items-center gap-2">
+              <Layers size={16} color="#38BDF8" />
+              <Text className="text-sm font-bold text-[#F9FAFB]">
+                Runtime Safeguards &amp; API Transport
+              </Text>
+            </View>
+            <Text className="text-[11px] text-[#9CA3AF]">
+              Tap card to inspect specs
             </Text>
           </View>
           <View className={`mt-3 gap-2.5 ${isWide ? "flex-row" : ""}`}>
-            <View className="flex-1 rounded-xl border border-[#1E293B] bg-[#040812]/90 p-3">
-              <Text className="text-xs font-bold text-[#67E8F9]">
-                Bounded Memory State
-              </Text>
-              <Text className="mt-1 text-xs leading-4 text-[#9CA3AF]">
-                Hard caps across all buffers: Scapy queue (2,000), flow deque (4,000), rule deques (1,000/key, 2,048 keys), and stats history (120 ticks).
-              </Text>
-            </View>
-            <View className="flex-1 rounded-xl border border-[#1E293B] bg-[#040812]/90 p-3">
-              <Text className="text-xs font-bold text-[#6EE7B7]">
-                SQLite + Async Persistence
-              </Text>
-              <Text className="mt-1 text-xs leading-4 text-[#9CA3AF]">
-                Alerts and 1s telemetry snapshots persist via SQLAlchemy + aiosqlite into nids_sentinel.db without blocking live packet scoring.
-              </Text>
-            </View>
-            <View className="flex-1 rounded-xl border border-[#1E293B] bg-[#040812]/90 p-3">
-              <Text className="text-xs font-bold text-[#C084FC]">
-                REST + WebSocket Transport
-              </Text>
-              <Text className="mt-1 text-xs leading-4 text-[#9CA3AF]">
-                /ws/alerts pushes real-time detections; REST serves /api/alerts, /api/stats, /api/metrics, /api/capture/mode, and /api/export/csv.
-              </Text>
-            </View>
+            {[
+              {
+                id: "memory",
+                title: "Bounded Memory State",
+                color: "#67E8F9",
+                summary:
+                  "Hard caps across all buffers: Scapy queue (2,000), flow deque (4,000), rule deques (1,000/key, 2,048 keys), and stats history (120 ticks).",
+                detail:
+                  "Prevents unbounded RAM growth during high-rate packet bursts or synthetic stress tests.",
+              },
+              {
+                id: "sqlite",
+                title: "SQLite + Async Persistence",
+                color: "#6EE7B7",
+                summary:
+                  "Alerts and 1s telemetry snapshots persist via SQLAlchemy + aiosqlite into nids_sentinel.db without blocking live packet scoring.",
+                detail:
+                  "Parameterized SQLAlchemy ORM queries + escaped LIKE wildcards block SQL injection on alert lookups.",
+              },
+              {
+                id: "transport",
+                title: "REST + WebSocket Transport",
+                color: "#C084FC",
+                summary:
+                  "/ws/alerts pushes real-time detections; REST serves /api/alerts, /api/stats, /api/metrics, /api/capture/mode, and /api/export/csv.",
+                detail:
+                  "Origin-restricted CORS, strict Pydantic validation, and bounded WS frames protect all API endpoints.",
+              },
+            ].map((card) => {
+              const isOpen = selectedSafeguard === card.id;
+              return (
+                <Pressable
+                  key={card.id}
+                  onPress={() =>
+                    setSelectedSafeguard(isOpen ? null : card.id)
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: isOpen }}
+                  className="flex-1 rounded-xl border p-3"
+                  style={{
+                    backgroundColor: isOpen ? "#081020" : "#04070E",
+                    borderColor: isOpen ? card.color : "#1E293B",
+                  }}
+                >
+                  <Text
+                    className="text-xs font-bold"
+                    style={{ color: card.color }}
+                  >
+                    {card.title}
+                  </Text>
+                  <Text className="mt-1 text-xs leading-4 text-[#9CA3AF]">
+                    {card.summary}
+                  </Text>
+                  {isOpen ? (
+                    <Text className="mt-2 border-t border-[#1E293B] pt-1.5 font-mono text-[11px] text-[#CBD5E1]">
+                      {card.detail}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              );
+            })}
           </View>
         </LinearGradient>
 

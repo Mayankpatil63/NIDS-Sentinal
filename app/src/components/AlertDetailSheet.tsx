@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Modal,
   Platform,
@@ -9,7 +9,11 @@ import {
 } from "react-native";
 import {
   BrainCircuit,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Copy,
   Cpu,
   Layers,
   Network,
@@ -30,6 +34,13 @@ interface AlertDetailSheetProps {
 }
 
 export function AlertDetailSheet({ alert, onClose }: AlertDetailSheetProps) {
+  const [copiedKey, setCopiedKey] = useState<"ip" | "json" | null>(null);
+  const [featuresExpanded, setFeaturesExpanded] = useState(true);
+
+  useEffect(() => {
+    setCopiedKey(null);
+  }, [alert?.id]);
+
   useEffect(() => {
     if (!alert || Platform.OS !== "web" || typeof window === "undefined") {
       return;
@@ -42,6 +53,22 @@ export function AlertDetailSheet({ alert, onClose }: AlertDetailSheetProps) {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [alert, onClose]);
+
+  const handleCopy = async (kind: "ip" | "json", text: string) => {
+    if (
+      Platform.OS === "web" &&
+      typeof navigator !== "undefined" &&
+      navigator.clipboard?.writeText
+    ) {
+      try {
+        await navigator.clipboard.writeText(text);
+        setCopiedKey(kind);
+        setTimeout(() => setCopiedKey(null), 1600);
+      } catch {
+        // Ignore clipboard errors in restricted contexts
+      }
+    }
+  };
 
   if (!alert) return null;
 
@@ -94,17 +121,51 @@ export function AlertDetailSheet({ alert, onClose }: AlertDetailSheetProps) {
               </Text>
             </View>
 
-            <Pressable
-              onPress={onClose}
-              accessibilityRole="button"
-              accessibilityLabel="Close alert details"
-              className="min-h-[40px] min-w-[40px] flex-row items-center justify-center gap-1 rounded-lg border border-[#1F2937] bg-[#090D16] px-3"
-            >
-              <X size={16} color="#D1D5DB" />
-              <Text className="text-xs font-semibold text-[#D1D5DB]">
-                Close
-              </Text>
-            </Pressable>
+            <View className="flex-row items-center gap-2">
+              <Pressable
+                onPress={() => void handleCopy("ip", alert.src_ip)}
+                accessibilityRole="button"
+                accessibilityLabel={`Copy source IP ${alert.src_ip}`}
+                className="min-h-[36px] flex-row items-center gap-1 rounded-lg border border-[#1E293B] bg-[#060A14] px-2.5"
+              >
+                {copiedKey === "ip" ? (
+                  <Check size={13} color="#6EE7B7" />
+                ) : (
+                  <Copy size={13} color="#67E8F9" />
+                )}
+                <Text className="text-[11px] font-semibold text-[#67E8F9]">
+                  {copiedKey === "ip" ? "Copied IP" : "Copy IP"}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => void handleCopy("json", JSON.stringify(alert, null, 2))}
+                accessibilityRole="button"
+                accessibilityLabel="Copy alert payload JSON"
+                className="min-h-[36px] flex-row items-center gap-1 rounded-lg border border-[#1E293B] bg-[#060A14] px-2.5"
+              >
+                {copiedKey === "json" ? (
+                  <Check size={13} color="#6EE7B7" />
+                ) : (
+                  <Copy size={13} color="#D1D5DB" />
+                )}
+                <Text className="text-[11px] font-semibold text-[#D1D5DB]">
+                  {copiedKey === "json" ? "Copied JSON" : "JSON"}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={onClose}
+                accessibilityRole="button"
+                accessibilityLabel="Close alert details"
+                className="min-h-[36px] min-w-[36px] flex-row items-center justify-center gap-1 rounded-lg border border-[#1F2937] bg-[#090D16] px-2.5"
+              >
+                <X size={15} color="#D1D5DB" />
+                <Text className="text-xs font-semibold text-[#D1D5DB]">
+                  Close
+                </Text>
+              </Pressable>
+            </View>
           </View>
 
           <ScrollView
@@ -264,11 +325,24 @@ export function AlertDetailSheet({ alert, onClose }: AlertDetailSheetProps) {
 
             {/* Raw Flow Features */}
             <View className="rounded-xl border border-[#1F2937] bg-[#090D16] p-3.5">
-              <Text className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
-                Extracted Flow Features ({featureEntries.length})
-              </Text>
+              <Pressable
+                onPress={() => setFeaturesExpanded((prev) => !prev)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: featuresExpanded }}
+                accessibilityLabel="Toggle extracted flow features"
+                className="mb-1 flex-row items-center justify-between"
+              >
+                <Text className="text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
+                  Extracted Flow Features ({featureEntries.length})
+                </Text>
+                {featuresExpanded ? (
+                  <ChevronUp size={15} color="#9CA3AF" />
+                ) : (
+                  <ChevronDown size={15} color="#9CA3AF" />
+                )}
+              </Pressable>
 
-              {featureEntries.length === 0 ? (
+              {!featuresExpanded ? null : featureEntries.length === 0 ? (
                 <Text className="text-xs text-[#9CA3AF]">
                   No raw flow feature attributes attached to this alert.
                 </Text>
