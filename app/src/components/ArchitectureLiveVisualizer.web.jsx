@@ -943,13 +943,14 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
   return (
     <div
       style={{
-        backgroundColor: '#07090D',
-        border: '1px solid #1E293B',
+        backgroundColor: '#090E1B',
+        border: '1px solid #334155',
+        borderTopColor: 'rgba(255, 255, 255, 0.14)',
         borderRadius: 16,
         padding: 16,
         fontFamily: MONO_FONT,
-        color: '#E2E8F0',
-        boxShadow: '0 22px 55px rgba(0, 0, 0, 0.62)',
+        color: '#F8FAFC',
+        boxShadow: '0 22px 55px rgba(0, 0, 0, 0.68)',
       }}
     >
       {/* Top Mission Control Header */}
@@ -961,15 +962,15 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
           justifyContent: 'space-between',
           gap: 12,
           paddingBottom: 12,
-          borderBottom: '1px solid #131C2B',
+          borderBottom: '1px solid #334155',
         }}
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span
               style={{
-                width: 8,
-                height: 8,
+                width: 9,
+                height: 9,
                 borderRadius: 99,
                 backgroundColor:
                   streamMode === 'demo'
@@ -985,16 +986,16 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
             />
             <span
               style={{
-                fontSize: 13,
+                fontSize: 14,
                 fontWeight: 800,
-                letterSpacing: '0.08em',
+                letterSpacing: '0.07em',
                 color: '#F8FAFC',
               }}
             >
               LIVE NIDS SYSTEM PIPELINE VISUALIZER
             </span>
           </div>
-          <div style={{ fontSize: 11, color: '#64748B', marginTop: 3 }}>
+          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 4 }}>
             HORIZONTAL PACKET DENDRITES → 45-FEATURE SPECTRUM GATE → ALLUVIAL NEURAL RIBBONS
           </div>
         </div>
@@ -1002,17 +1003,17 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span
             style={{
-              fontSize: 11,
-              padding: '4px 10px',
+              fontSize: 12,
+              padding: '5px 12px',
               borderRadius: 999,
-              border: '1px solid #1E293B',
-              backgroundColor: '#0C111B',
+              border: '1px solid #475569',
+              backgroundColor: '#070B14',
               color:
                 wsState === 'connected'
-                  ? '#22D3EE'
+                  ? '#67E8F9'
                   : streamMode === 'demo'
-                    ? '#FBBF24'
-                    : '#FB7185',
+                    ? '#FCD34D'
+                    : '#FCA5A5',
               fontWeight: 700,
             }}
           >
@@ -1026,12 +1027,13 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
           </span>
           <span
             style={{
-              fontSize: 11,
-              padding: '4px 10px',
+              fontSize: 12,
+              padding: '5px 12px',
               borderRadius: 999,
-              border: '1px solid #1E293B',
-              backgroundColor: '#0C111B',
-              color: '#94A3B8',
+              border: '1px solid #475569',
+              backgroundColor: '#070B14',
+              color: '#E2E8F0',
+              fontWeight: 600,
             }}
           >
             SCENARIO: {String(lastScenario).toUpperCase()}
@@ -1110,14 +1112,14 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
                       gap: 6,
                     }}
                   >
-                    <span style={{ fontSize: 10, color: '#64748B', fontWeight: 700 }}>
+                    <span style={{ fontSize: 11, color: '#CBD5E1', fontWeight: 700 }}>
                       NODE {def.step}
                     </span>
                     <span
                       style={{
-                        fontSize: 10,
+                        fontSize: 11,
                         fontWeight: 800,
-                        padding: '2px 7px',
+                        padding: '2px 8px',
                         borderRadius: 999,
                         color: badge.text,
                         backgroundColor: badge.bg,
@@ -1127,23 +1129,23 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
                       {node.status}
                     </span>
                   </div>
-                  <div style={{ fontSize: 12, fontWeight: 700, marginTop: 6, color: '#F8FAFC' }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, marginTop: 6, color: '#F8FAFC' }}>
                     {def.label}
                   </div>
-                  <div style={{ fontSize: 10, color: '#94A3B8', marginTop: 2 }}>{def.sub}</div>
+                  <div style={{ fontSize: 11.5, color: '#CBD5E1', marginTop: 2 }}>{def.sub}</div>
                   <div
                     style={{
                       display: 'flex',
                       justifyContent: 'space-between',
-                      fontSize: 11,
+                      fontSize: 12,
                       marginTop: 8,
                       paddingTop: 6,
-                      borderTop: '1px solid #131C2B',
-                      color: '#CBD5E1',
+                      borderTop: '1px solid #334155',
+                      color: '#E2E8F0',
                     }}
                   >
                     <span>{Number(node.throughput || 0).toFixed(0)} pkt/s</span>
-                    <span style={{ color: '#94A3B8' }}>Q:{node.queue_depth}</span>
+                    <span style={{ color: '#CBD5E1' }}>Q:{node.queue_depth}</span>
                   </div>
                 </button>
               );
@@ -1273,14 +1275,14 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
           gap: 12,
           marginTop: 14,
           paddingTop: 14,
-          borderTop: '1px solid #131C2B',
+          borderTop: '1px solid #334155',
         }}
       >
         {/* Dock 1: Live Packet & Detection Event Stream */}
         <div
           style={{
-            backgroundColor: '#05070B',
-            border: '1px solid #131C2B',
+            backgroundColor: '#060912',
+            border: '1px solid #334155',
             borderRadius: 12,
             padding: 12,
             display: 'flex',
@@ -1295,23 +1297,25 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               marginBottom: 8,
             }}
           >
-            <span style={{ fontSize: 11, fontWeight: 800, color: '#F8FAFC' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
               LIVE PACKET &amp; DETECTION STREAM
             </span>
-            <span style={{ fontSize: 10, color: '#64748B' }}>{eventLog.length} events</span>
+            <span style={{ fontSize: 11, color: '#CBD5E1', fontWeight: 600 }}>
+              {eventLog.length} events
+            </span>
           </div>
           <div
             style={{
-              height: 150,
+              height: 156,
               overflowY: 'auto',
               display: 'flex',
               flexDirection: 'column',
-              gap: 4,
-              fontSize: 10.5,
+              gap: 5,
+              fontSize: 11.5,
             }}
           >
             {eventLog.length === 0 ? (
-              <div style={{ color: '#64748B', paddingTop: 18 }}>
+              <div style={{ color: '#CBD5E1', paddingTop: 18 }}>
                 Waiting for packet telemetry or burst injection...
               </div>
             ) : (
@@ -1331,25 +1335,25 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
                       textAlign: 'left',
                       cursor: 'pointer',
                       fontFamily: MONO_FONT,
-                      padding: '5px 8px',
+                      padding: '6px 8px',
                       borderRadius: 6,
-                      backgroundColor: '#0A0E16',
-                      border: '1px solid #131C2B',
-                      borderLeft: `2px solid ${badge.text}`,
+                      backgroundColor: '#0B101D',
+                      border: '1px solid #334155',
+                      borderLeft: `3px solid ${badge.text}`,
                     }}
                   >
                     <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      <span style={{ color: '#64748B' }}>{formatClock(ev.timestamp)} </span>
-                      <span style={{ color: '#E2E8F0' }}>
+                      <span style={{ color: '#CBD5E1' }}>{formatClock(ev.timestamp)} </span>
+                      <span style={{ color: '#F8FAFC', fontWeight: 600 }}>
                         {ev.src_ip}→{ev.dst_ip}:{ev.dst_port}{' '}
                       </span>
-                      <span style={{ color: badge.text }}>
+                      <span style={{ color: badge.text, fontWeight: 700 }}>
                         [{ev.rule_triggered || ev.ml_prediction}]
                       </span>
                     </div>
                     <span
                       style={{
-                        fontSize: 9.5,
+                        fontSize: 10.5,
                         fontWeight: 800,
                         color: badge.text,
                         flexShrink: 0,
@@ -1367,8 +1371,8 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
         {/* Dock 2: Real-Time Anomaly Score & Throughput Sparkline */}
         <div
           style={{
-            backgroundColor: '#05070B',
-            border: '1px solid #131C2B',
+            backgroundColor: '#060912',
+            border: '1px solid #334155',
             borderRadius: 12,
             padding: 12,
             display: 'flex',
@@ -1384,16 +1388,16 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               marginBottom: 8,
             }}
           >
-            <span style={{ fontSize: 11, fontWeight: 800, color: '#F8FAFC' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
               ANOMALY &amp; THROUGHPUT SPARKLINE
             </span>
-            <div style={{ display: 'flex', gap: 10, fontSize: 10.5 }}>
-              <span style={{ color: '#22D3EE', fontWeight: 700 }}>
+            <div style={{ display: 'flex', gap: 10, fontSize: 11.5 }}>
+              <span style={{ color: '#67E8F9', fontWeight: 700 }}>
                 {latestMetrics.pps.toFixed(0)} pkt/s
               </span>
               <span
                 style={{
-                  color: latestMetrics.anomaly >= 0.7 ? '#FB7185' : '#FBBF24',
+                  color: latestMetrics.anomaly >= 0.7 ? '#FCA5A5' : '#FCD34D',
                   fontWeight: 700,
                 }}
               >
@@ -1408,15 +1412,15 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               height: 126,
               display: 'block',
               borderRadius: 8,
-              border: '1px solid #111824',
+              border: '1px solid #334155',
             }}
           />
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
-              fontSize: 10,
-              color: '#64748B',
+              fontSize: 11,
+              color: '#CBD5E1',
               marginTop: 6,
             }}
           >
@@ -1428,8 +1432,8 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
         {/* Dock 3: Stream Mode & Burst Injection Controls */}
         <div
           style={{
-            backgroundColor: '#05070B',
-            border: '1px solid #131C2B',
+            backgroundColor: '#060912',
+            border: '1px solid #334155',
             borderRadius: 12,
             padding: 12,
             display: 'flex',
@@ -1439,7 +1443,7 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 11, fontWeight: 800, color: '#F8FAFC' }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
               TELEMETRY SOURCE &amp; BURST INJECTOR
             </span>
           </div>
@@ -1449,10 +1453,10 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
               gap: 6,
-              backgroundColor: '#0A0E16',
+              backgroundColor: '#0B101D',
               padding: 4,
               borderRadius: 8,
-              border: '1px solid #131C2B',
+              border: '1px solid #334155',
             }}
           >
             <button

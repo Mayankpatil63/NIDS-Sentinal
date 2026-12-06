@@ -47,6 +47,7 @@ import ElectricLogo from "@/components/ElectricLogo";
 import GlitchText from "@/components/GlitchText";
 import { fetchHealthStatus, fetchModelMetrics } from "@/lib/api";
 import { formatCompactNumber, formatPercent } from "@/lib/format";
+import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
 
 const HERO_ART = require("../assets/images/nids_pipeline_hero.jpg");
 const HYBRID_CORE_ART = require("../assets/images/nids_hybrid_core.jpg");
@@ -300,17 +301,17 @@ function TopologyDiagram({
             width={164}
             height={72}
             rx={14}
-            fill={isSel("capture") ? "#0A2536" : "#0B1221"}
-            stroke={isSel("capture") ? "#06B6D4" : "#1E293B"}
-            strokeWidth={isSel("capture") ? 2 : 1.2}
+            fill={isSel("capture") ? "#0A2536" : "#0D1526"}
+            stroke={isSel("capture") ? "#22D3EE" : "#475569"}
+            strokeWidth={isSel("capture") ? 2 : 1.4}
           />
-          <SvgText x={30} y={98} fill="#06B6D4" fontSize={10} fontWeight="bold">
+          <SvgText x={30} y={98} fill="#67E8F9" fontSize={10.5} fontWeight="bold">
             01 · PACKET INGEST
           </SvgText>
-          <SvgText x={30} y={118} fill="#F9FAFB" fontSize={13} fontWeight="bold">
+          <SvgText x={30} y={118} fill="#F8FAFC" fontSize={13} fontWeight="bold">
             Scapy AsyncSniffer
           </SvgText>
-          <SvgText x={30} y={135} fill="#9CA3AF" fontSize={10}>
+          <SvgText x={30} y={135} fill="#CBD5E1" fontSize={10.5}>
             IPv4 TCP / UDP / ICMP
           </SvgText>
         </G>
@@ -323,17 +324,17 @@ function TopologyDiagram({
             width={150}
             height={72}
             rx={14}
-            fill={isSel("features") ? "#0A233A" : "#0B1221"}
-            stroke={isSel("features") ? "#38BDF8" : "#1E293B"}
-            strokeWidth={isSel("features") ? 2 : 1.2}
+            fill={isSel("features") ? "#0A233A" : "#0D1526"}
+            stroke={isSel("features") ? "#38BDF8" : "#475569"}
+            strokeWidth={isSel("features") ? 2 : 1.4}
           />
-          <SvgText x={244} y={98} fill="#38BDF8" fontSize={10} fontWeight="bold">
+          <SvgText x={244} y={98} fill="#67E8F9" fontSize={10.5} fontWeight="bold">
             02 · FEATURE ENGINE
           </SvgText>
-          <SvgText x={244} y={118} fill="#F9FAFB" fontSize={13} fontWeight="bold">
+          <SvgText x={244} y={118} fill="#F8FAFC" fontSize={13} fontWeight="bold">
             10s Flow Window
           </SvgText>
-          <SvgText x={244} y={135} fill="#9CA3AF" fontSize={10}>
+          <SvgText x={244} y={135} fill="#CBD5E1" fontSize={10.5}>
             45-dim NSL-KDD Vector
           </SvgText>
         </G>
@@ -346,17 +347,17 @@ function TopologyDiagram({
             width={160}
             height={68}
             rx={14}
-            fill={isSel("detection") ? "#2A1E08" : "#0B1221"}
-            stroke={isSel("detection") ? "#F59E0B" : "#1E293B"}
-            strokeWidth={isSel("detection") ? 2 : 1.2}
+            fill={isSel("detection") ? "#2A1E08" : "#0D1526"}
+            stroke={isSel("detection") ? "#F59E0B" : "#475569"}
+            strokeWidth={isSel("detection") ? 2 : 1.4}
           />
-          <SvgText x={459} y={44} fill="#FBBF24" fontSize={10} fontWeight="bold">
+          <SvgText x={459} y={44} fill="#FCD34D" fontSize={10.5} fontWeight="bold">
             03A · SIGNATURE RULES
           </SvgText>
-          <SvgText x={459} y={63} fill="#F9FAFB" fontSize={12.5} fontWeight="bold">
+          <SvgText x={459} y={63} fill="#F8FAFC" fontSize={12.5} fontWeight="bold">
             SYN · PortScan · ICMP
           </SvgText>
-          <SvgText x={459} y={79} fill="#9CA3AF" fontSize={10}>
+          <SvgText x={459} y={79} fill="#CBD5E1" fontSize={10.5}>
             Stateful Sliding Deques
           </SvgText>
         </G>
@@ -369,17 +370,17 @@ function TopologyDiagram({
             width={160}
             height={68}
             rx={14}
-            fill={isSel("detection") ? "#082920" : "#0B1221"}
-            stroke={isSel("detection") ? "#10B981" : "#1E293B"}
-            strokeWidth={isSel("detection") ? 2 : 1.2}
+            fill={isSel("detection") ? "#082920" : "#0D1526"}
+            stroke={isSel("detection") ? "#10B981" : "#475569"}
+            strokeWidth={isSel("detection") ? 2 : 1.4}
           />
-          <SvgText x={459} y={152} fill="#34D399" fontSize={10} fontWeight="bold">
+          <SvgText x={459} y={152} fill="#6EE7B7" fontSize={10.5} fontWeight="bold">
             03B · ML / DL CORE
           </SvgText>
-          <SvgText x={459} y={171} fill="#F9FAFB" fontSize={12.5} fontWeight="bold">
+          <SvgText x={459} y={171} fill="#F8FAFC" fontSize={12.5} fontWeight="bold">
             RF + 1D-CNN + IsoForest
           </SvgText>
-          <SvgText x={459} y={187} fill="#9CA3AF" fontSize={10}>
+          <SvgText x={459} y={187} fill="#CBD5E1" fontSize={10.5}>
             0.4 RF + 0.6 CNN + Zero-Day
           </SvgText>
         </G>
@@ -392,17 +393,17 @@ function TopologyDiagram({
             width={130}
             height={72}
             rx={14}
-            fill={isSel("correlator") ? "#271A06" : "#0B1221"}
-            stroke={isSel("correlator") ? "#F59E0B" : "#1E293B"}
-            strokeWidth={isSel("correlator") ? 2 : 1.2}
+            fill={isSel("correlator") ? "#271A06" : "#0D1526"}
+            stroke={isSel("correlator") ? "#F59E0B" : "#475569"}
+            strokeWidth={isSel("correlator") ? 2 : 1.4}
           />
-          <SvgText x={667} y={98} fill="#FBBF24" fontSize={10} fontWeight="bold">
+          <SvgText x={667} y={98} fill="#FCD34D" fontSize={10.5} fontWeight="bold">
             04 · FUSION
           </SvgText>
-          <SvgText x={667} y={118} fill="#F9FAFB" fontSize={13} fontWeight="bold">
+          <SvgText x={667} y={118} fill="#F8FAFC" fontSize={13} fontWeight="bold">
             Correlator
           </SvgText>
-          <SvgText x={667} y={135} fill="#9CA3AF" fontSize={10}>
+          <SvgText x={667} y={135} fill="#CBD5E1" fontSize={10.5}>
             2.5s Cooldown Dedup
           </SvgText>
         </G>
@@ -415,17 +416,17 @@ function TopologyDiagram({
             width={88}
             height={72}
             rx={14}
-            fill={isSel("streaming") ? "#201235" : "#0B1221"}
-            stroke={isSel("streaming") ? "#C084FC" : "#1E293B"}
-            strokeWidth={isSel("streaming") ? 2 : 1.2}
+            fill={isSel("streaming") ? "#201235" : "#0D1526"}
+            stroke={isSel("streaming") ? "#C084FC" : "#475569"}
+            strokeWidth={isSel("streaming") ? 2 : 1.4}
           />
-          <SvgText x={830} y={98} fill="#C084FC" fontSize={10} fontWeight="bold">
+          <SvgText x={830} y={98} fill="#D8B4FE" fontSize={10.5} fontWeight="bold">
             05 · SOC
           </SvgText>
-          <SvgText x={830} y={118} fill="#F9FAFB" fontSize={12} fontWeight="bold">
+          <SvgText x={830} y={118} fill="#F8FAFC" fontSize={12.5} fontWeight="bold">
             SQLite
           </SvgText>
-          <SvgText x={830} y={135} fill="#9CA3AF" fontSize={10}>
+          <SvgText x={830} y={135} fill="#CBD5E1" fontSize={10.5}>
             + WS Live
           </SvgText>
         </G>
@@ -499,14 +500,11 @@ export default function ArchitectureScreen() {
             accessibilityRole="button"
             accessibilityState={{ expanded: showHeaderInspector }}
             accessibilityLabel="Toggle architecture live engine summary"
-            className="flex-row items-center gap-3 rounded-2xl border border-[#1E293B] px-3.5 py-2.5"
-            style={{
-              backgroundColor: "rgba(5, 8, 16, 0.94)",
-              borderTopColor: "rgba(255, 255, 255, 0.08)",
-            }}
+            className="flex-row items-center gap-3.5 rounded-2xl border px-4 py-3"
+            style={SURFACE_CARD_STYLE}
           >
             <View
-              className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#06B6D4]/45"
+              className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/55"
               style={{ backgroundColor: "#020408" }}
             >
               {isFocused ? (
@@ -528,21 +526,21 @@ export default function ArchitectureScreen() {
                   interactive={true}
                 />
               ) : (
-                <Workflow size={22} color="#06B6D4" />
+                <Workflow size={22} color="#67E8F9" />
               )}
             </View>
             <View>
               <View className="flex-row items-center gap-2">
-                <Text className="text-xl font-black tracking-wider text-[#F9FAFB]">
+                <Text className="text-[22px] font-black tracking-wide text-[#F8FAFC]">
                   NIDS ARCHITECTURE
                 </Text>
                 {showHeaderInspector ? (
-                  <ChevronUp size={15} color="#67E8F9" />
+                  <ChevronUp size={16} color="#67E8F9" />
                 ) : (
-                  <ChevronDown size={15} color="#64748B" />
+                  <ChevronDown size={16} color="#CBD5E1" />
                 )}
               </View>
-              <Text className="mt-0.5 text-xs text-[#9CA3AF]">
+              <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
                 Real-Time Packet Inspection, Feature Extraction &amp; Hybrid Neural Defense
               </Text>
             </View>
@@ -740,7 +738,7 @@ export default function ArchitectureScreen() {
 
           <TopologyDiagram selectedId={activeStage.id} onSelect={setSelectedId} />
 
-          <View className={`mt-3 ${isWide ? "flex-row items-stretch gap-2" : "gap-2"}`}>
+          <View className={`mt-3.5 ${isWide ? "flex-row items-stretch gap-2" : "gap-2"}`}>
             {PIPELINE_STAGES.map((stage, idx) => {
               const selected = stage.id === activeStage.id;
               const Icon = stage.icon;
@@ -751,33 +749,33 @@ export default function ArchitectureScreen() {
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                     accessibilityLabel={`Inspect architecture stage ${stage.step}: ${stage.title}`}
-                    className="rounded-xl border p-3"
+                    className="rounded-xl border p-3.5"
                     style={{
                       flex: isWide ? 1 : undefined,
                       backgroundColor: selected
                         ? stage.tintBg
-                        : "rgba(6, 10, 19, 0.82)",
-                      borderColor: selected ? stage.border : "#1E293B",
+                        : SOC_COLORS.bgNested,
+                      borderColor: selected ? stage.accent : SOC_COLORS.borderSubtle,
                     }}
                   >
                     <View className="flex-row items-center justify-between">
                       <Text
-                        className="text-[11px] font-black tracking-widest"
+                        className="text-xs font-black tracking-wider"
                         style={{ color: stage.accent }}
                       >
                         STAGE {stage.step}
                       </Text>
                       <View
-                        className="h-7 w-7 items-center justify-center rounded-lg"
+                        className="h-8 w-8 items-center justify-center rounded-lg"
                         style={{ backgroundColor: stage.tintBg }}
                       >
-                        <Icon size={15} color={stage.accent} />
+                        <Icon size={16} color={stage.accent} />
                       </View>
                     </View>
-                    <Text className="mt-2 text-sm font-bold text-[#F9FAFB]">
+                    <Text className="mt-2.5 text-[15px] font-bold text-[#F8FAFC]">
                       {stage.title}
                     </Text>
-                    <Text className="mt-0.5 text-xs text-[#9CA3AF]">
+                    <Text className="mt-0.5 text-xs font-medium text-[#CBD5E1]">
                       {stage.subtitle}
                     </Text>
                   </Pressable>
@@ -785,9 +783,9 @@ export default function ArchitectureScreen() {
                   {idx < PIPELINE_STAGES.length - 1 ? (
                     <View className="items-center justify-center">
                       {isWide ? (
-                        <ChevronRight size={15} color="#475569" />
+                        <ChevronRight size={16} color="#94A3B8" />
                       ) : (
-                        <ArrowDown size={14} color="#475569" />
+                        <ArrowDown size={15} color="#94A3B8" />
                       )}
                     </View>
                   ) : null}
@@ -800,26 +798,26 @@ export default function ArchitectureScreen() {
           <View
             className="mt-4 rounded-xl border p-4"
             style={{
-              backgroundColor: "rgba(4, 8, 17, 0.94)",
-              borderColor: activeStage.border,
+              backgroundColor: SOC_COLORS.bgNested,
+              borderColor: activeStage.accent,
             }}
           >
             <View className="flex-row flex-wrap items-center justify-between gap-2">
               <View className="flex-row items-center gap-2">
-                <activeStage.icon size={17} color={activeStage.accent} />
-                <Text className="text-base font-bold text-[#F9FAFB]">
+                <activeStage.icon size={18} color={activeStage.accent} />
+                <Text className="text-base font-bold text-[#F8FAFC]">
                   {activeStage.step} · {activeStage.title}
                 </Text>
               </View>
               <View
-                className="rounded-md border px-2.5 py-1"
+                className="rounded-lg border px-3 py-1"
                 style={{
                   backgroundColor: activeStage.tintBg,
                   borderColor: activeStage.border,
                 }}
               >
                 <Text
-                  className="font-mono text-[11px] font-semibold"
+                  className="font-mono text-xs font-bold"
                   style={{ color: activeStage.accent }}
                 >
                   {activeStage.modulePath}
@@ -827,33 +825,39 @@ export default function ArchitectureScreen() {
               </View>
             </View>
 
-            <Text className="mt-2 text-xs leading-5 text-[#CBD5E1]">
+            <Text className="mt-2.5 text-[13px] leading-5 text-[#E2E8F0]">
               {activeStage.summary}
             </Text>
 
-            <View className={`mt-3 gap-3 ${isWide ? "flex-row" : ""}`}>
-              <View className="flex-1 rounded-lg border border-[#1E293B] bg-[#0B1221]/85 p-3">
-                <Text className="text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
-                  Inputs & Outputs
+            <View className={`mt-3.5 gap-3 ${isWide ? "flex-row" : ""}`}>
+              <View
+                style={SURFACE_CARD_STYLE}
+                className="flex-1 rounded-xl border p-3.5"
+              >
+                <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
+                  Inputs &amp; Outputs
                 </Text>
                 {activeStage.inputs.map((inp) => (
-                  <Text key={inp} className="mt-1.5 text-xs text-[#67E8F9]">
+                  <Text key={inp} className="mt-2 text-[13px] font-medium text-[#67E8F9]">
                     IN · {inp}
                   </Text>
                 ))}
                 {activeStage.outputs.map((out) => (
-                  <Text key={out} className="mt-1 text-xs text-[#6EE7B7]">
+                  <Text key={out} className="mt-1.5 text-[13px] font-medium text-[#6EE7B7]">
                     OUT · {out}
                   </Text>
                 ))}
               </View>
 
-              <View className="flex-[1.5] rounded-lg border border-[#1E293B] bg-[#0B1221]/85 p-3">
-                <Text className="text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+              <View
+                style={SURFACE_CARD_STYLE}
+                className="flex-[1.5] rounded-xl border p-3.5"
+              >
+                <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
                   Internal Mechanics
                 </Text>
                 {activeStage.mechanics.map((item) => (
-                  <Text key={item} className="mt-1.5 text-xs leading-4 text-[#E2E8F0]">
+                  <Text key={item} className="mt-2 text-[13px] leading-5 text-[#F8FAFC]">
                     • {item}
                   </Text>
                 ))}
@@ -947,14 +951,18 @@ export default function ArchitectureScreen() {
 
           {/* Ensemble Math & Interactive Signature Rules */}
           <LinearGradient
-            colors={["rgba(10, 15, 28, 0.90)", "rgba(5, 8, 16, 0.95)"]}
-            style={{ flex: isWide ? 1.15 : undefined }}
-            className="rounded-2xl border border-[#1E293B] p-4"
+            colors={["rgba(11, 16, 29, 0.95)", "rgba(7, 11, 20, 0.98)"]}
+            style={{
+              flex: isWide ? 1.15 : undefined,
+              borderColor: SOC_COLORS.borderSubtle,
+              borderTopColor: SOC_COLORS.borderSpecularTop,
+            }}
+            className="rounded-2xl border p-4"
           >
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-2">
-                <BrainCircuit size={16} color="#10B981" />
-                <Text className="text-sm font-bold text-[#F9FAFB]">
+                <BrainCircuit size={18} color="#6EE7B7" />
+                <Text className="text-[15px] font-bold text-[#F8FAFC]">
                   ML / DL Ensemble Decision Gate
                 </Text>
               </View>
@@ -967,49 +975,52 @@ export default function ArchitectureScreen() {
               onPress={() => setSelectedId("correlator")}
               accessibilityRole="button"
               accessibilityLabel="Inspect correlator decision gate stage"
-              className="mt-3 gap-2 rounded-xl border border-[#1E293B] bg-[#04070E]/95 p-3"
+              style={SURFACE_NESTED_STYLE}
+              className="mt-3 gap-2 rounded-xl border p-3.5"
             >
-              <Text className="text-xs font-semibold text-[#67E8F9]">
+              <Text className="text-[13px] font-bold text-[#67E8F9]">
                 Weighted Binary Score = 0.4 × RF_Binary + 0.6 × 1D-CNN
               </Text>
-              <Text className="text-xs text-[#E2E8F0]">
+              <Text className="text-[13px] leading-5 text-[#F8FAFC]">
                 • Attack fires on Multiclass != Normal (&ge; 0.50), Weighted Binary &ge; 0.55, or (CNN &ge; 0.65 &amp; Anomaly &ge; 0.55).
               </Text>
-              <Text className="text-xs text-[#E2E8F0]">
+              <Text className="text-[13px] leading-5 text-[#E2E8F0]">
                 • Isolation Forest maps outlier score via 1 / (1 + exp(8 × decision_score)).
               </Text>
             </Pressable>
 
             {metrics ? (
-              <View className="mt-3 flex-row flex-wrap gap-2">
+              <View className="mt-3 flex-row flex-wrap gap-2.5">
                 <Pressable
                   onPress={() => setSelectedId("features")}
                   accessibilityRole="button"
-                  className="min-w-[130px] flex-1 rounded-xl border border-[#1E293B] bg-[#04070E]/95 p-3"
+                  style={SURFACE_NESTED_STYLE}
+                  className="min-w-[130px] flex-1 rounded-xl border p-3.5"
                 >
-                  <Text className="text-[10px] font-bold uppercase text-[#9CA3AF]">
+                  <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
                     Dataset
                   </Text>
-                  <Text className="mt-0.5 text-xs font-bold text-[#F9FAFB]">
+                  <Text className="mt-1 text-sm font-bold text-[#F8FAFC]">
                     {metrics.dataset_source ?? "NSL-KDD"}
                   </Text>
-                  <Text className="text-[11px] text-[#9CA3AF]">
+                  <Text className="mt-0.5 text-xs font-medium text-[#CBD5E1]">
                     {formatCompactNumber(metrics.train_samples)} train rows
                   </Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setSelectedId("detection")}
                   accessibilityRole="button"
-                  className="min-w-[130px] flex-1 rounded-xl border border-[#1E293B] bg-[#04070E]/95 p-3"
+                  style={SURFACE_NESTED_STYLE}
+                  className="min-w-[130px] flex-1 rounded-xl border p-3.5"
                 >
-                  <Text className="text-[10px] font-bold uppercase text-[#9CA3AF]">
+                  <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
                     RF + 1D-CNN Val
                   </Text>
-                  <Text className="mt-0.5 text-xs font-bold text-[#6EE7B7]">
+                  <Text className="mt-1 text-sm font-bold text-[#6EE7B7]">
                     {formatPercent(metrics.binary_accuracy)} /{" "}
                     {formatPercent(metrics.cnn_accuracy)}
                   </Text>
-                  <Text className="text-[11px] text-[#9CA3AF]">
+                  <Text className="mt-0.5 text-xs font-medium text-[#CBD5E1]">
                     IsoForest AUC:{" "}
                     {metrics.isolation_forest_auc
                       ? formatPercent(metrics.isolation_forest_auc)
@@ -1020,15 +1031,15 @@ export default function ArchitectureScreen() {
             ) : null}
 
             {/* Interactive Stateful Rule Matrix */}
-            <View className="mt-3 gap-2">
+            <View className="mt-3.5 gap-2">
               <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-1.5">
-                  <Network size={14} color="#F59E0B" />
-                  <Text className="text-xs font-bold text-[#F9FAFB]">
+                <View className="flex-row items-center gap-2">
+                  <Network size={15} color="#FCD34D" />
+                  <Text className="text-[13px] font-bold text-[#F8FAFC]">
                     Stateful Signature Thresholds
                   </Text>
                 </View>
-                <Text className="text-[11px] text-[#9CA3AF]">
+                <Text className="text-xs font-semibold text-[#CBD5E1]">
                   Tap rule to expand
                 </Text>
               </View>
@@ -1040,28 +1051,30 @@ export default function ArchitectureScreen() {
                     onPress={() => setSelectedRule(isOpen ? null : item.rule)}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: isOpen }}
-                    className="rounded-xl border px-3 py-2"
+                    className="rounded-xl border px-3.5 py-2.5"
                     style={{
-                      backgroundColor: isOpen ? "#081020" : "#04070E",
-                      borderColor: isOpen ? item.color : "#1E293B",
+                      backgroundColor: isOpen
+                        ? SOC_COLORS.bgSurfaceHover
+                        : SOC_COLORS.bgNested,
+                      borderColor: isOpen ? item.color : SOC_COLORS.borderSubtle,
                     }}
                   >
                     <View className="flex-row items-center justify-between">
                       <Text
-                        className="text-xs font-extrabold tracking-wide"
+                        className="text-[13px] font-extrabold tracking-wide"
                         style={{ color: item.color }}
                       >
                         {item.rule} · {item.severity}
                       </Text>
-                      <Text className="text-[11px] font-semibold text-[#9CA3AF]">
+                      <Text className="text-xs font-semibold text-[#CBD5E1]">
                         {item.family} ({item.window})
                       </Text>
                     </View>
-                    <Text className="mt-0.5 text-[11px] text-[#CBD5E1]">
+                    <Text className="mt-1 text-xs leading-5 text-[#E2E8F0]">
                       {item.threshold}
                     </Text>
                     {isOpen ? (
-                      <Text className="mt-1.5 border-t border-[#1E293B] pt-1.5 font-mono text-[10px] text-[#94A3B8]">
+                      <Text className="mt-2 border-t border-[#334155] pt-2 font-mono text-xs text-[#67E8F9]">
                         Evaluated in backend/detection/rules.py · Deduplicated per (src_ip, family, rule) over 2.5s cooldown.
                       </Text>
                     ) : null}
@@ -1074,21 +1087,25 @@ export default function ArchitectureScreen() {
 
         {/* Interactive System Safeguards & Transport Strip */}
         <LinearGradient
-          colors={["rgba(10, 15, 28, 0.90)", "rgba(5, 8, 16, 0.95)"]}
-          className="rounded-2xl border border-[#1E293B] p-4"
+          colors={["rgba(11, 16, 29, 0.95)", "rgba(7, 11, 20, 0.98)"]}
+          style={{
+            borderColor: SOC_COLORS.borderSubtle,
+            borderTopColor: SOC_COLORS.borderSpecularTop,
+          }}
+          className="rounded-2xl border p-4"
         >
           <View className="flex-row items-center justify-between gap-2">
             <View className="flex-row items-center gap-2">
-              <Layers size={16} color="#38BDF8" />
-              <Text className="text-sm font-bold text-[#F9FAFB]">
+              <Layers size={18} color="#67E8F9" />
+              <Text className="text-[15px] font-bold text-[#F8FAFC]">
                 Runtime Safeguards &amp; API Transport
               </Text>
             </View>
-            <Text className="text-[11px] text-[#9CA3AF]">
+            <Text className="text-xs font-semibold text-[#CBD5E1]">
               Tap card to inspect specs
             </Text>
           </View>
-          <View className={`mt-3 gap-2.5 ${isWide ? "flex-row" : ""}`}>
+          <View className={`mt-3 gap-3 ${isWide ? "flex-row" : ""}`}>
             {[
               {
                 id: "memory",
@@ -1111,7 +1128,7 @@ export default function ArchitectureScreen() {
               {
                 id: "transport",
                 title: "REST + WebSocket Transport",
-                color: "#C084FC",
+                color: "#D8B4FE",
                 summary:
                   "/ws/alerts pushes real-time detections; REST serves /api/alerts, /api/stats, /api/metrics, /api/capture/mode, and /api/export/csv.",
                 detail:
@@ -1127,23 +1144,25 @@ export default function ArchitectureScreen() {
                   }
                   accessibilityRole="button"
                   accessibilityState={{ expanded: isOpen }}
-                  className="flex-1 rounded-xl border p-3"
+                  className="flex-1 rounded-xl border p-3.5"
                   style={{
-                    backgroundColor: isOpen ? "#081020" : "#04070E",
-                    borderColor: isOpen ? card.color : "#1E293B",
+                    backgroundColor: isOpen
+                      ? SOC_COLORS.bgSurfaceHover
+                      : SOC_COLORS.bgNested,
+                    borderColor: isOpen ? card.color : SOC_COLORS.borderSubtle,
                   }}
                 >
                   <Text
-                    className="text-xs font-bold"
+                    className="text-sm font-bold"
                     style={{ color: card.color }}
                   >
                     {card.title}
                   </Text>
-                  <Text className="mt-1 text-xs leading-4 text-[#9CA3AF]">
+                  <Text className="mt-1.5 text-[13px] leading-5 text-[#E2E8F0]">
                     {card.summary}
                   </Text>
                   {isOpen ? (
-                    <Text className="mt-2 border-t border-[#1E293B] pt-1.5 font-mono text-[11px] text-[#CBD5E1]">
+                    <Text className="mt-2.5 border-t border-[#334155] pt-2 font-mono text-xs text-[#F8FAFC]">
                       {card.detail}
                     </Text>
                   ) : null}

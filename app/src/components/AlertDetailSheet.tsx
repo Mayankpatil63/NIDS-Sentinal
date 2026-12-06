@@ -97,7 +97,13 @@ export function AlertDetailSheet({ alert, onClose }: AlertDetailSheetProps) {
         />
 
         {/* Sheet Container */}
-        <View className="max-h-[88%] w-full max-w-2xl rounded-t-2xl border border-[#1F2937] bg-[#111827] sm:rounded-2xl">
+        <View
+          style={{
+            backgroundColor: "#0B101D",
+            borderColor: "#475569",
+          }}
+          className="max-h-[88%] w-full max-w-2xl rounded-t-2xl border sm:rounded-2xl"
+        >
           {/* Header */}
           <View className="flex-row items-center justify-between border-b border-[#1F2937] px-5 py-4">
             <View className="flex-1 flex-row flex-wrap items-center gap-2 pr-3">

@@ -24,6 +24,7 @@ import { SeverityCards } from "@/components/SeverityCards";
 import { ThroughputChart } from "@/components/ThroughputChart";
 import { fetchHealthStatus } from "@/lib/api";
 import { SEVERITY_CONFIG, SEVERITY_ORDER } from "@/lib/severity";
+import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
 import { useNidsStore } from "@/store/useNidsStore";
 import type { AlertItem, Severity } from "@/types/nids";
 
@@ -124,7 +125,7 @@ export default function LiveMonitorScreen() {
   }, [connectionStatus]);
 
   const headerElement = (
-    <View className="gap-4 pb-3">
+    <View className="gap-5 pb-3">
       {/* Top Interactive SOC Command Header */}
       <View className="flex-row flex-wrap items-center justify-between gap-3 pt-1">
         <Pressable
@@ -132,14 +133,11 @@ export default function LiveMonitorScreen() {
           accessibilityRole="button"
           accessibilityState={{ expanded: showSystemDrawer }}
           accessibilityLabel="Toggle live backend telemetry diagnostics"
-          className="flex-row items-center gap-3 rounded-2xl border border-[#1E293B] px-3.5 py-2.5"
-          style={{
-            backgroundColor: "rgba(5, 8, 16, 0.94)",
-            borderTopColor: "rgba(255, 255, 255, 0.08)",
-          }}
+          className="flex-row items-center gap-3.5 rounded-2xl border px-4 py-3"
+          style={SURFACE_CARD_STYLE}
         >
           <View
-            className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#06B6D4]/45"
+            className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#22D3EE]/60"
             style={{ backgroundColor: "#020408" }}
           >
             {isFocused ? (
@@ -161,21 +159,21 @@ export default function LiveMonitorScreen() {
                 interactive={true}
               />
             ) : (
-              <ShieldExclamationPoint size={22} color="#06B6D4" />
+              <ShieldExclamationPoint size={22} color="#67E8F9" />
             )}
           </View>
           <View>
             <View className="flex-row items-center gap-2">
-              <Text className="text-xl font-black tracking-wider text-[#F9FAFB]">
+              <Text className="text-[22px] font-black tracking-wide text-[#F8FAFC]">
                 NIDS SENTINEL
               </Text>
               {showSystemDrawer ? (
-                <ChevronUp size={15} color="#67E8F9" />
+                <ChevronUp size={16} color="#67E8F9" />
               ) : (
-                <ChevronDown size={15} color="#64748B" />
+                <ChevronDown size={16} color="#CBD5E1" />
               )}
             </View>
-            <Text className="mt-0.5 text-xs text-[#9CA3AF]">
+            <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
               Hybrid Signature + ML/DL Intrusion Monitor
             </Text>
           </View>
@@ -249,20 +247,20 @@ export default function LiveMonitorScreen() {
       {showSystemDrawer ? (
         <View
           style={{
-            backgroundColor: "rgba(8, 12, 22, 0.90)",
-            borderTopColor: "rgba(255, 255, 255, 0.08)",
+            ...SURFACE_CARD_STYLE,
+            borderColor: SOC_COLORS.borderActiveCyan,
           }}
-          className="flex-row flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#06B6D4]/35 px-4 py-3"
+          className="flex-row flex-wrap items-center justify-between gap-2.5 rounded-2xl border px-4 py-3"
         >
-          <View className="flex-row items-center gap-2">
-            <Cpu size={15} color="#22D3EE" />
-            <Text className="text-xs font-bold text-[#F9FAFB]">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Cpu size={16} color="#67E8F9" />
+            <Text className="text-[13px] font-bold text-[#F8FAFC]">
               Backend Runtime Telemetry:
             </Text>
-            <Text className="font-mono text-xs text-[#6EE7B7]">
+            <Text className="font-mono text-[13px] font-bold text-[#6EE7B7]">
               {healthQuery.data?.models_loaded ? "4 Models Armed" : "Checking Models"}
             </Text>
-            <Text className="font-mono text-xs text-[#94A3B8]">
+            <Text className="font-mono text-[13px] text-[#CBD5E1]">
               · Engine: {(healthQuery.data?.mode ?? captureMode).toUpperCase()} · {alerts.length} alerts in live buffer
             </Text>
           </View>
@@ -273,10 +271,11 @@ export default function LiveMonitorScreen() {
             }}
             accessibilityRole="button"
             accessibilityLabel="Sync dashboard state with FastAPI backend"
-            className="flex-row items-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#04070E] px-2.5 py-1"
+            style={SURFACE_NESTED_STYLE}
+            className="min-h-[36px] flex-row items-center gap-1.5 rounded-lg border px-3 py-1.5"
           >
-            <RefreshCw size={12} color="#67E8F9" />
-            <Text className="text-[11px] font-bold text-[#67E8F9]">
+            <RefreshCw size={13} color="#67E8F9" />
+            <Text className="text-xs font-bold text-[#67E8F9]">
               Sync Now
             </Text>
           </Pressable>
@@ -348,12 +347,12 @@ export default function LiveMonitorScreen() {
       />
 
       {/* Live Alert Feed Header & Filter Bar */}
-      <View className="mt-1 gap-2.5">
+      <View className="mt-1 gap-3">
         <View className="flex-row items-center justify-between">
-          <Text className="text-sm font-bold text-[#F9FAFB]">
+          <Text className="text-base font-bold text-[#F8FAFC]">
             Live Intrusion Feed
           </Text>
-          <Text className="text-xs text-[#9CA3AF]">
+          <Text className="text-[13px] font-semibold text-[#CBD5E1]">
             Showing {filteredAlerts.length} of {alerts.length} recent
           </Text>
         </View>
@@ -372,33 +371,36 @@ export default function LiveMonitorScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: isSelected }}
                 accessibilityLabel={`Filter live alerts by ${option}`}
-                className="min-h-[36px] flex-row items-center gap-1.5 rounded-lg border px-3 py-1.5"
+                className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border px-3.5 py-1.5"
                 style={{
                   backgroundColor: isSelected
-                    ? visual?.bg ?? "rgba(6, 182, 212, 0.18)"
-                    : "rgba(8, 12, 22, 0.90)",
+                    ? visual?.bg ?? "rgba(6, 182, 212, 0.22)"
+                    : SOC_COLORS.bgSurfaceGlass,
                   borderColor: isSelected
-                    ? visual?.border ?? "rgba(6, 182, 212, 0.55)"
-                    : "#1E293B",
+                    ? visual?.accent ?? SOC_COLORS.borderActiveCyan
+                    : SOC_COLORS.borderSubtle,
                 }}
               >
                 {Icon ? (
                   <Icon
-                    size={13}
-                    color={isSelected ? visual?.text : "#9CA3AF"}
+                    size={14}
+                    color={isSelected ? visual?.text : "#CBD5E1"}
                   />
                 ) : null}
                 <Text
-                  className="text-xs font-bold"
+                  className="text-xs font-bold tracking-wide"
                   style={{
                     color: isSelected
                       ? visual?.text ?? "#67E8F9"
-                      : "#D1D5DB",
+                      : "#E2E8F0",
                   }}
                 >
                   {option}
                 </Text>
-                <Text className="text-xs text-[#9CA3AF]">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-xs font-semibold text-[#CBD5E1]"
+                >
                   ({filterCounts[option]})
                 </Text>
               </Pressable>
@@ -420,19 +422,16 @@ export default function LiveMonitorScreen() {
       }}
       accessibilityRole="button"
       accessibilityLabel="Refresh or reset live feed view"
-      style={{
-        backgroundColor: "rgba(8, 12, 22, 0.88)",
-        borderTopColor: "rgba(255, 255, 255, 0.08)",
-      }}
-      className="items-center justify-center rounded-2xl border border-dashed border-[#1E293B] px-6 py-10"
+      style={SURFACE_CARD_STYLE}
+      className="items-center justify-center rounded-2xl border border-dashed px-6 py-10"
     >
-      <ShieldCheck size={28} color="#10B981" />
-      <Text className="mt-3 text-sm font-bold text-[#F9FAFB]">
+      <ShieldCheck size={30} color="#6EE7B7" />
+      <Text className="mt-3 text-[15px] font-bold text-[#F8FAFC]">
         {severityFilter === "ALL"
           ? "No Intrusion Alerts Recorded Yet"
           : `No ${severityFilter} Alerts in Buffer`}
       </Text>
-      <Text className="mt-1 text-center text-xs text-[#9CA3AF]">
+      <Text className="mt-1.5 max-w-[540px] text-center text-[13px] leading-5 text-[#CBD5E1]">
         {severityFilter === "ALL"
           ? "Listening for live network intrusions via Scapy capture, stateful signature rules, and ML/DL ensemble inference. Tap to resync."
           : `No ${severityFilter} alerts recorded in the live buffer. Tap to show all severities.`}

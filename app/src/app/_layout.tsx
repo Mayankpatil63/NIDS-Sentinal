@@ -115,15 +115,15 @@ export default function RootLayout() {
               shape="horizon"
               characters=" 01"
               cellSize={18}
-              density={0.78}
-              glyphOpacity={0.5}
-              gradientOpacity={0.34}
-              glow={0.14}
-              flicker={0.18}
-              softness={0.68}
-              flow={0.5}
-              speed={0.7}
-              grain={0.05}
+              density={0.72}
+              glyphOpacity={0.38}
+              gradientOpacity={0.28}
+              glow={0.12}
+              flicker={0.16}
+              softness={0.7}
+              flow={0.45}
+              speed={0.65}
+              grain={0.04}
               mouseInteraction={true}
               clickEffect="wave"
               intro={true}
@@ -137,7 +137,7 @@ export default function RootLayout() {
                 right: 0,
                 bottom: 0,
                 left: 0,
-                backgroundColor: "rgba(1, 2, 5, 0.50)",
+                backgroundColor: "rgba(1, 2, 5, 0.58)",
               }}
             />
           </View>
@@ -152,23 +152,23 @@ export default function RootLayout() {
                 headerShown: false,
                 lazy: true,
                 tabBarStyle: {
-                  backgroundColor: "rgba(3, 5, 10, 0.94)",
-                  borderTopColor: "rgba(34, 211, 238, 0.22)",
+                  backgroundColor: "rgba(6, 9, 17, 0.97)",
+                  borderTopColor: "#334155",
                   borderTopWidth: 1,
-                  height: 66,
-                  paddingTop: 7,
+                  height: 68,
+                  paddingTop: 8,
                   paddingBottom: 9,
                 },
-                tabBarActiveTintColor: "#22D3EE",
-                tabBarInactiveTintColor: "#94A3B8",
+                tabBarActiveTintColor: "#67E8F9",
+                tabBarInactiveTintColor: "#CBD5E1",
                 tabBarItemStyle: {
                   borderRadius: 12,
                   marginHorizontal: 6,
                 },
-                tabBarActiveBackgroundColor: "rgba(6, 182, 212, 0.10)",
+                tabBarActiveBackgroundColor: "rgba(6, 182, 212, 0.16)",
                 tabBarLabelStyle: {
-                  fontSize: 11,
-                  fontWeight: "600",
+                  fontSize: 12,
+                  fontWeight: "700",
                   fontFamily: "Roboto",
                 },
                 sceneStyle: {

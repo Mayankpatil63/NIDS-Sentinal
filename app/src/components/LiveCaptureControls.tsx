@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { ChevronDown, ChevronUp, Cpu, PauseCircle, Radio, Trash2 } from "lucide-react-native";
+import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
 import type { CaptureMode } from "@/types/nids";
 
 interface LiveCaptureControlsProps {
@@ -23,11 +24,8 @@ export function LiveCaptureControls({
 
   return (
     <View
-      style={{
-        backgroundColor: "rgba(8, 12, 22, 0.88)",
-        borderTopColor: "rgba(255, 255, 255, 0.08)",
-      }}
-      className="rounded-2xl border border-[#1E293B] p-4"
+      style={SURFACE_CARD_STYLE}
+      className="rounded-2xl border p-4"
     >
       <View className="flex-row flex-wrap items-center justify-between gap-3">
         <Pressable
@@ -35,49 +33,53 @@ export function LiveCaptureControls({
           accessibilityRole="button"
           accessibilityState={{ expanded: showSpecs }}
           accessibilityLabel="Toggle packet capture engine technical specs"
-          className="flex-row flex-wrap items-center gap-2.5 rounded-xl py-0.5 pr-2"
+          className="flex-row flex-wrap items-center gap-2.5 rounded-xl border border-transparent py-1 pr-2"
         >
-          <Text className="text-sm font-bold text-[#F9FAFB]">
+          <Text className="text-[15px] font-bold text-[#F8FAFC]">
             Packet Capture Engine
           </Text>
           <View
-            className="flex-row items-center gap-1.5 rounded-full border px-2.5 py-1"
+            className="flex-row items-center gap-1.5 rounded-full border px-3 py-1"
             style={{
               backgroundColor: isLive
-                ? "rgba(16, 185, 129, 0.16)"
-                : "rgba(107, 114, 128, 0.18)",
+                ? "rgba(16, 185, 129, 0.20)"
+                : "rgba(100, 116, 139, 0.22)",
               borderColor: isLive
-                ? "rgba(16, 185, 129, 0.50)"
-                : "rgba(156, 163, 175, 0.45)",
+                ? "rgba(16, 185, 129, 0.65)"
+                : "#546885",
             }}
           >
             <View
-              className="h-2 w-2 rounded-full"
-              style={{ backgroundColor: isLive ? "#10B981" : "#9CA3AF" }}
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: isLive ? "#10B981" : "#CBD5E1" }}
             />
             <Text
               className="text-xs font-bold uppercase tracking-wider"
-              style={{ color: isLive ? "#6EE7B7" : "#D1D5DB" }}
+              style={{ color: isLive ? "#6EE7B7" : "#E2E8F0" }}
             >
-              {isLive ? "LIVE SNIFFER ACTIVE" : "CAPTURE PAUSED"}
+              {isLive ? "Live Sniffer Active" : "Capture Paused"}
             </Text>
           </View>
-          <View className="flex-row items-center gap-1 rounded-full border border-[#1E293B] bg-[#04070E] px-2 py-0.5">
-            <Cpu size={11} color="#67E8F9" />
-            <Text className="text-[10px] font-semibold text-[#94A3B8]">
+          <View
+            style={SURFACE_NESTED_STYLE}
+            className="flex-row items-center gap-1.5 rounded-full border px-2.5 py-1"
+          >
+            <Cpu size={13} color="#67E8F9" />
+            <Text className="text-xs font-bold text-[#E2E8F0]">
               Specs
             </Text>
             {showSpecs ? (
-              <ChevronUp size={11} color="#67E8F9" />
+              <ChevronUp size={13} color="#67E8F9" />
             ) : (
-              <ChevronDown size={11} color="#64748B" />
+              <ChevronDown size={13} color="#CBD5E1" />
             )}
           </View>
         </Pressable>
 
-        <View className="flex-row flex-wrap items-center gap-2">
+        <View className="flex-row flex-wrap items-center gap-2.5">
           <View
-            className="flex-row rounded-lg border border-[#1E293B] bg-[#03050A] p-1"
+            style={SURFACE_NESTED_STYLE}
+            className="flex-row rounded-xl border p-1"
             accessibilityRole="radiogroup"
             accessibilityLabel="Live packet capture state"
           >
@@ -87,15 +89,19 @@ export function LiveCaptureControls({
               accessibilityRole="radio"
               accessibilityState={{ selected: isLive, disabled: isPending }}
               accessibilityLabel="Enable live Scapy network packet capture"
-              className={`min-h-[36px] flex-row items-center gap-1.5 rounded-md px-3 py-1.5 ${
-                isLive ? "bg-[#10B981]/20" : ""
-              }`}
+              className="min-h-[38px] flex-row items-center gap-1.5 rounded-lg px-3.5 py-1.5"
+              style={{
+                backgroundColor: isLive
+                  ? "rgba(16, 185, 129, 0.24)"
+                  : "transparent",
+                borderWidth: 1,
+                borderColor: isLive ? "rgba(16, 185, 129, 0.65)" : "transparent",
+              }}
             >
-              <Radio size={14} color={isLive ? "#6EE7B7" : "#9CA3AF"} />
+              <Radio size={15} color={isLive ? "#6EE7B7" : "#CBD5E1"} />
               <Text
-                className={`text-xs font-semibold ${
-                  isLive ? "text-[#6EE7B7]" : "text-[#9CA3AF]"
-                }`}
+                className="text-[13px] font-bold"
+                style={{ color: isLive ? "#6EE7B7" : "#CBD5E1" }}
               >
                 Live Capture
               </Text>
@@ -107,15 +113,19 @@ export function LiveCaptureControls({
               accessibilityRole="radio"
               accessibilityState={{ selected: !isLive, disabled: isPending }}
               accessibilityLabel="Pause live packet capture"
-              className={`min-h-[36px] flex-row items-center gap-1.5 rounded-md px-3 py-1.5 ${
-                !isLive ? "bg-[#374151]/45" : ""
-              }`}
+              className="min-h-[38px] flex-row items-center gap-1.5 rounded-lg px-3.5 py-1.5"
+              style={{
+                backgroundColor: !isLive
+                  ? "rgba(51, 65, 85, 0.65)"
+                  : "transparent",
+                borderWidth: 1,
+                borderColor: !isLive ? SOC_COLORS.borderStrong : "transparent",
+              }}
             >
-              <PauseCircle size={14} color={!isLive ? "#F9FAFB" : "#9CA3AF"} />
+              <PauseCircle size={15} color={!isLive ? "#F8FAFC" : "#CBD5E1"} />
               <Text
-                className={`text-xs font-semibold ${
-                  !isLive ? "text-[#F9FAFB]" : "text-[#9CA3AF]"
-                }`}
+                className="text-[13px] font-bold"
+                style={{ color: !isLive ? "#F8FAFC" : "#CBD5E1" }}
               >
                 Pause
               </Text>
@@ -128,11 +138,11 @@ export function LiveCaptureControls({
               disabled={isPending}
               accessibilityRole="button"
               accessibilityLabel="Clear stored intrusion alerts"
-              className="min-h-[38px] flex-row items-center gap-1.5 rounded-lg border border-[#EF4444]/40 bg-[#EF4444]/10 px-3 py-1.5"
+              className="min-h-[40px] flex-row items-center gap-1.5 rounded-xl border border-[#EF4444]/60 bg-[#EF4444]/15 px-3.5 py-2"
               style={{ opacity: isPending ? 0.65 : 1 }}
             >
-              <Trash2 size={13} color="#FCA5A5" />
-              <Text className="text-xs font-semibold text-[#FCA5A5]">
+              <Trash2 size={14} color="#FCA5A5" />
+              <Text className="text-[13px] font-bold text-[#FCA5A5]">
                 Clear Alerts
               </Text>
             </Pressable>
@@ -140,14 +150,14 @@ export function LiveCaptureControls({
         </View>
       </View>
 
-      <Text className="mt-2.5 text-xs text-[#9CA3AF]">
-        Inspects live IPv4 TCP/UDP/ICMP traffic through Scapy AsyncSniffer, a
+      <Text className="mt-3 text-[13px] leading-5 text-[#CBD5E1]">
+        Inspects live IPv4 TCP, UDP, and ICMP traffic through Scapy AsyncSniffer, a
         10s sliding-window NSL-KDD flow extractor, stateful signature rules, and
-        the trained RF + Isolation Forest + 1D-CNN ensemble.
+        the trained RF, Isolation Forest, and 1D-CNN ensemble.
       </Text>
 
       {showSpecs ? (
-        <View className="mt-3 flex-row flex-wrap gap-2 border-t border-[#1E293B] pt-3">
+        <View className="mt-3.5 flex-row flex-wrap gap-2.5 border-t border-[#334155] pt-3.5">
           {[
             { label: "Filter", value: "BPF ip (TCP/UDP/ICMP)" },
             { label: "Queue Cap", value: "2,000 packet events" },
@@ -156,12 +166,13 @@ export function LiveCaptureControls({
           ].map((item) => (
             <View
               key={item.label}
-              className="min-w-[140px] flex-1 rounded-xl border border-[#1E293B] bg-[#04070E] px-3 py-2"
+              style={SURFACE_NESTED_STYLE}
+              className="min-w-[150px] flex-1 rounded-xl border px-3.5 py-2.5"
             >
-              <Text className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              <Text className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">
                 {item.label}
               </Text>
-              <Text className="mt-0.5 font-mono text-xs font-semibold text-[#67E8F9]">
+              <Text className="mt-1 font-mono text-[13px] font-bold text-[#67E8F9]">
                 {item.value}
               </Text>
             </View>

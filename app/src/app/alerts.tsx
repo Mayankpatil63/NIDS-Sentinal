@@ -42,6 +42,7 @@ import {
   formatPercent,
 } from "@/lib/format";
 import { SEVERITY_CONFIG, SEVERITY_ORDER } from "@/lib/severity";
+import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
 import type { AlertItem, Severity } from "@/types/nids";
 
 const FILTER_OPTIONS: ("ALL" | Severity)[] = ["ALL", ...SEVERITY_ORDER];
@@ -157,7 +158,7 @@ export default function AlertsHistoryScreen() {
   const metrics = metricsQuery.data;
 
   const headerElement = (
-    <View className="gap-4 pb-3">
+    <View className="gap-5 pb-3">
       {/* Screen Header + Auto-Sync, Refresh & Export */}
       <View className="flex-row flex-wrap items-center justify-between gap-3 pt-1">
         <Pressable
@@ -165,55 +166,52 @@ export default function AlertsHistoryScreen() {
           accessibilityRole="button"
           accessibilityState={{ expanded: showHeaderStats }}
           accessibilityLabel="Toggle SQLite storage and dataset sync diagnostics"
-          className="flex-row items-center gap-3 rounded-2xl border border-[#1E293B] px-3.5 py-2.5"
-          style={{
-            backgroundColor: "rgba(5, 8, 16, 0.94)",
-            borderTopColor: "rgba(255, 255, 255, 0.08)",
-          }}
+          className="flex-row items-center gap-3.5 rounded-2xl border px-4 py-3"
+          style={SURFACE_CARD_STYLE}
         >
           <View
-            className="h-10 w-10 items-center justify-center rounded-xl border border-[#06B6D4]/45"
+            className="h-11 w-11 items-center justify-center rounded-xl border border-[#22D3EE]/55"
             style={{ backgroundColor: "#020408" }}
           >
-            <Database size={20} color="#22D3EE" />
+            <Database size={21} color="#67E8F9" />
           </View>
           <View>
-            <View className="flex-row items-center gap-1.5">
-              <Text className="text-lg font-extrabold tracking-wide text-[#F9FAFB]">
-                Alert History & ML Benchmarks
+            <View className="flex-row items-center gap-2">
+              <Text className="text-xl font-black tracking-wide text-[#F8FAFC]">
+                Alert History &amp; ML Benchmarks
               </Text>
               {showHeaderStats ? (
-                <ChevronUp size={14} color="#67E8F9" />
+                <ChevronUp size={15} color="#67E8F9" />
               ) : (
-                <ChevronDown size={14} color="#64748B" />
+                <ChevronDown size={15} color="#CBD5E1" />
               )}
             </View>
-            <Text className="text-xs text-[#9CA3AF]">
-              Persisted SQLite audit log & NSL-KDD model evaluation
+            <Text className="text-[13px] font-medium text-[#CBD5E1]">
+              Persisted SQLite audit log &amp; NSL-KDD model evaluation
             </Text>
           </View>
         </Pressable>
 
-        <View className="flex-row flex-wrap items-center gap-2">
+        <View className="flex-row flex-wrap items-center gap-2.5">
           <Pressable
             onPress={() => setAutoRefresh((prev) => !prev)}
             accessibilityRole="button"
             accessibilityState={{ selected: autoRefresh }}
             accessibilityLabel={`Toggle automatic history refresh, currently ${autoRefresh ? "on" : "paused"}`}
-            className="min-h-[40px] flex-row items-center gap-1.5 rounded-lg border px-3 py-2"
+            className="min-h-[40px] flex-row items-center gap-1.5 rounded-xl border px-3.5 py-2"
             style={{
               backgroundColor: autoRefresh
-                ? "rgba(16, 185, 129, 0.14)"
-                : "rgba(8, 12, 22, 0.9)",
+                ? "rgba(16, 185, 129, 0.18)"
+                : SOC_COLORS.bgSurfaceGlass,
               borderColor: autoRefresh
-                ? "rgba(16, 185, 129, 0.48)"
-                : "#1E293B",
+                ? SOC_COLORS.borderActiveEmerald
+                : SOC_COLORS.borderSubtle,
             }}
           >
-            <Activity size={14} color={autoRefresh ? "#6EE7B7" : "#94A3B8"} />
+            <Activity size={15} color={autoRefresh ? "#6EE7B7" : "#CBD5E1"} />
             <Text
-              className="text-xs font-bold"
-              style={{ color: autoRefresh ? "#6EE7B7" : "#CBD5E1" }}
+              className="text-[13px] font-bold"
+              style={{ color: autoRefresh ? "#6EE7B7" : "#E2E8F0" }}
             >
               {autoRefresh ? "Auto 15s" : "Sync Paused"}
             </Text>
@@ -226,10 +224,11 @@ export default function AlertsHistoryScreen() {
             }}
             accessibilityRole="button"
             accessibilityLabel="Refresh historical alerts and model metrics"
-            className="min-h-[40px] flex-row items-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#080C16] px-3 py-2"
+            style={SURFACE_CARD_STYLE}
+            className="min-h-[40px] flex-row items-center gap-1.5 rounded-xl border px-3.5 py-2"
           >
-            <RefreshCw size={14} color="#D1D5DB" />
-            <Text className="text-xs font-semibold text-[#D1D5DB]">
+            <RefreshCw size={15} color="#E2E8F0" />
+            <Text className="text-[13px] font-bold text-[#F8FAFC]">
               Refresh
             </Text>
           </Pressable>
@@ -238,10 +237,10 @@ export default function AlertsHistoryScreen() {
             onPress={() => void handleExportCsv()}
             accessibilityRole="button"
             accessibilityLabel="Export alerts as CSV"
-            className="min-h-[40px] flex-row items-center gap-1.5 rounded-lg border border-[#06B6D4]/50 bg-[#06B6D4]/20 px-3.5 py-2"
+            className="min-h-[40px] flex-row items-center gap-1.5 rounded-xl border border-[#22D3EE]/70 bg-[#06B6D4]/25 px-4 py-2"
           >
-            <Download size={14} color="#67E8F9" />
-            <Text className="text-xs font-bold text-[#67E8F9]">
+            <Download size={15} color="#67E8F9" />
+            <Text className="text-[13px] font-bold text-[#67E8F9]">
               Export CSV
             </Text>
           </Pressable>
@@ -251,15 +250,15 @@ export default function AlertsHistoryScreen() {
       {showHeaderStats ? (
         <View
           style={{
-            backgroundColor: "rgba(8, 12, 22, 0.9)",
-            borderTopColor: "rgba(255, 255, 255, 0.08)",
+            ...SURFACE_CARD_STYLE,
+            borderColor: SOC_COLORS.borderActiveCyan,
           }}
-          className="flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#06B6D4]/35 px-4 py-2.5"
+          className="flex-row flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3"
         >
-          <Text className="font-mono text-xs text-[#67E8F9]">
+          <Text className="font-mono text-[13px] font-bold text-[#67E8F9]">
             Loaded Records: {(alertsQuery.data ?? []).length} · Filtered: {filteredAlerts.length}
           </Text>
-          <Text className="font-mono text-xs text-[#94A3B8]">
+          <Text className="font-mono text-[13px] text-[#CBD5E1]">
             Store: backend/nids_sentinel.db (async aiosqlite)
           </Text>
         </View>
@@ -267,21 +266,18 @@ export default function AlertsHistoryScreen() {
 
       {/* Interactive ML / DL Model Benchmark Cards */}
       <View
-        style={{
-          backgroundColor: "rgba(8, 12, 22, 0.88)",
-          borderTopColor: "rgba(255, 255, 255, 0.08)",
-        }}
-        className="gap-2.5 rounded-2xl border border-[#1E293B] p-4"
+        style={SURFACE_CARD_STYLE}
+        className="gap-3 rounded-2xl border p-4"
       >
         <View className="flex-row flex-wrap items-center justify-between gap-2">
           <View className="flex-row items-center gap-2">
-            <BrainCircuit size={16} color="#10B981" />
-            <Text className="text-sm font-bold text-[#F9FAFB]">
+            <BrainCircuit size={18} color="#6EE7B7" />
+            <Text className="text-[15px] font-bold text-[#F8FAFC]">
               Detection Model Benchmarks
             </Text>
           </View>
           {metrics ? (
-            <Text className="text-xs text-[#9CA3AF]">
+            <Text className="text-xs font-medium text-[#CBD5E1]">
               Trained {formatDateTime(metrics.trained_at)} · Tap model to inspect
             </Text>
           ) : null}
@@ -290,32 +286,35 @@ export default function AlertsHistoryScreen() {
         {metricsQuery.isLoading ? (
           <View className="flex-row items-center gap-2 py-4">
             <ActivityIndicator size="small" color="#22D3EE" />
-            <Text className="text-xs text-[#9CA3AF]">
+            <Text className="text-[13px] text-[#CBD5E1]">
               Loading ML/DL evaluation metrics...
             </Text>
           </View>
         ) : metricsQuery.isError || !metrics ? (
-          <View className="gap-1 rounded-lg border border-[#EF4444]/35 bg-[#04070E] p-3">
+          <View
+            style={SURFACE_NESTED_STYLE}
+            className="gap-1.5 rounded-xl border border-[#EF4444]/55 p-3.5"
+          >
             <GlitchText
               mode="slices"
               trigger="always"
               speed={0.85}
               intensity={0.4}
               offset={4}
-              fontSize={12}
+              fontSize={13}
               fontWeight={700}
               color="#FCD34D"
               shadowColors={["#ef4444", "#06b6d4"]}
             >
               MODEL METRICS UNAVAILABLE
             </GlitchText>
-            <Text className="text-xs font-medium text-[#FCD34D]">
+            <Text className="text-[13px] font-medium text-[#FCD34D]">
               Ensure the backend is running and trained artifacts exist.
             </Text>
           </View>
         ) : (
           <>
-            <View className="mt-1 flex-row flex-wrap justify-between gap-y-2.5">
+            <View className="mt-1 flex-row flex-wrap justify-between gap-y-3">
               <Pressable
                 onPress={() =>
                   setSelectedModel((prev) =>
@@ -326,22 +325,26 @@ export default function AlertsHistoryScreen() {
                 accessibilityState={{ selected: selectedModel === "rf_binary" }}
                 style={[
                   cardWidthStyle,
+                  SURFACE_NESTED_STYLE,
                   selectedModel === "rf_binary"
-                    ? { borderColor: "#06B6D4", backgroundColor: "#071320" }
+                    ? { borderColor: "#22D3EE", backgroundColor: "#081726" }
                     : undefined,
                 ]}
-                className="rounded-xl border border-[#1E293B] bg-[#04070E] p-3"
+                className="rounded-xl border p-3.5"
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[11px] font-semibold uppercase text-[#9CA3AF]">
+                  <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
                     RF Binary Acc
                   </Text>
-                  <Cpu size={14} color="#22D3EE" />
+                  <Cpu size={16} color="#67E8F9" />
                 </View>
-                <Text className="mt-1.5 text-xl font-bold text-[#67E8F9]">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="mt-2 text-2xl font-black text-[#67E8F9]"
+                >
                   {formatPercent(metrics.binary_accuracy)}
                 </Text>
-                <Text className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                <Text className="mt-1 text-xs font-medium text-[#CBD5E1]">
                   Attack vs Normal
                 </Text>
               </Pressable>
@@ -356,22 +359,26 @@ export default function AlertsHistoryScreen() {
                 accessibilityState={{ selected: selectedModel === "rf_multi" }}
                 style={[
                   cardWidthStyle,
+                  SURFACE_NESTED_STYLE,
                   selectedModel === "rf_multi"
-                    ? { borderColor: "#10B981", backgroundColor: "#071A17" }
+                    ? { borderColor: "#10B981", backgroundColor: "#081E1A" }
                     : undefined,
                 ]}
-                className="rounded-xl border border-[#1E293B] bg-[#04070E] p-3"
+                className="rounded-xl border p-3.5"
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[11px] font-semibold uppercase text-[#9CA3AF]">
+                  <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
                     RF Multiclass
                   </Text>
-                  <ChartLine size={14} color="#10B981" />
+                  <ChartLine size={16} color="#6EE7B7" />
                 </View>
-                <Text className="mt-1.5 text-xl font-bold text-[#6EE7B7]">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="mt-2 text-2xl font-black text-[#6EE7B7]"
+                >
                   {formatPercent(metrics.multiclass_accuracy)}
                 </Text>
-                <Text className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                <Text className="mt-1 text-xs font-medium text-[#CBD5E1]">
                   Macro F1: {formatPercent(metrics.multiclass_f1)}
                 </Text>
               </Pressable>
@@ -384,22 +391,26 @@ export default function AlertsHistoryScreen() {
                 accessibilityState={{ selected: selectedModel === "cnn" }}
                 style={[
                   cardWidthStyle,
+                  SURFACE_NESTED_STYLE,
                   selectedModel === "cnn"
-                    ? { borderColor: "#38BDF8", backgroundColor: "#081424" }
+                    ? { borderColor: "#38BDF8", backgroundColor: "#08182C" }
                     : undefined,
                 ]}
-                className="rounded-xl border border-[#1E293B] bg-[#04070E] p-3"
+                className="rounded-xl border p-3.5"
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[11px] font-semibold uppercase text-[#9CA3AF]">
+                  <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
                     1D-CNN Acc
                   </Text>
-                  <Layers size={14} color="#38BDF8" />
+                  <Layers size={16} color="#38BDF8" />
                 </View>
-                <Text className="mt-1.5 text-xl font-bold text-[#F9FAFB]">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="mt-2 text-2xl font-black text-[#F8FAFC]"
+                >
                   {formatPercent(metrics.cnn_accuracy)}
                 </Text>
-                <Text className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                <Text className="mt-1 text-xs font-medium text-[#CBD5E1]">
                   PyTorch deep classifier
                 </Text>
               </Pressable>
@@ -414,31 +425,38 @@ export default function AlertsHistoryScreen() {
                 accessibilityState={{ selected: selectedModel === "isoforest" }}
                 style={[
                   cardWidthStyle,
+                  SURFACE_NESTED_STYLE,
                   selectedModel === "isoforest"
-                    ? { borderColor: "#F59E0B", backgroundColor: "#1B1306" }
+                    ? { borderColor: "#F59E0B", backgroundColor: "#1F1507" }
                     : undefined,
                 ]}
-                className="rounded-xl border border-[#1E293B] bg-[#04070E] p-3"
+                className="rounded-xl border p-3.5"
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[11px] font-semibold uppercase text-[#9CA3AF]">
+                  <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
                     Isolation Forest
                   </Text>
-                  <BrainCircuit size={14} color="#F59E0B" />
+                  <BrainCircuit size={16} color="#FCD34D" />
                 </View>
-                <Text className="mt-1.5 text-xl font-bold text-[#FCD34D]">
+                <Text
+                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="mt-2 text-2xl font-black text-[#FCD34D]"
+                >
                   {formatPercent(metrics.isolation_forest_contamination)}
                 </Text>
-                <Text className="mt-0.5 text-[11px] text-[#9CA3AF]">
+                <Text className="mt-1 text-xs font-medium text-[#CBD5E1]">
                   Zero-day anomaly rate
                 </Text>
               </Pressable>
             </View>
 
             {selectedModel ? (
-              <View className="mt-1 rounded-xl border border-[#1E293B] bg-[#04070E] px-3.5 py-2.5">
+              <View
+                style={SURFACE_NESTED_STYLE}
+                className="mt-1 rounded-xl border px-4 py-3"
+              >
                 {selectedModel === "rf_binary" ? (
-                  <Text className="font-mono text-xs text-[#67E8F9]">
+                  <Text className="font-mono text-[13px] font-semibold text-[#67E8F9]">
                     RF Binary · Val: {formatPercent(metrics.binary_accuracy)} · Holdout:{" "}
                     {metrics.holdout_binary_accuracy !== undefined
                       ? formatPercent(metrics.holdout_binary_accuracy)
@@ -446,7 +464,7 @@ export default function AlertsHistoryScreen() {
                     · Fusion weight: 0.40
                   </Text>
                 ) : selectedModel === "rf_multi" ? (
-                  <Text className="font-mono text-xs text-[#6EE7B7]">
+                  <Text className="font-mono text-[13px] font-semibold text-[#6EE7B7]">
                     RF Multiclass · Val: {formatPercent(metrics.multiclass_accuracy)} (F1{" "}
                     {formatPercent(metrics.multiclass_f1)}) · Holdout:{" "}
                     {metrics.holdout_multiclass_accuracy !== undefined
@@ -455,7 +473,7 @@ export default function AlertsHistoryScreen() {
                     · Classes: Normal, DoS, Probe, R2L, U2R
                   </Text>
                 ) : selectedModel === "cnn" ? (
-                  <Text className="font-mono text-xs text-[#38BDF8]">
+                  <Text className="font-mono text-[13px] font-semibold text-[#67E8F9]">
                     PyTorch 1D-CNN · Val: {formatPercent(metrics.cnn_accuracy)} · Holdout Acc:{" "}
                     {metrics.holdout_cnn_accuracy !== undefined
                       ? formatPercent(metrics.holdout_cnn_accuracy)
@@ -467,7 +485,7 @@ export default function AlertsHistoryScreen() {
                     · Fusion weight: 0.60
                   </Text>
                 ) : (
-                  <Text className="font-mono text-xs text-[#FCD34D]">
+                  <Text className="font-mono text-[13px] font-semibold text-[#FCD34D]">
                     Isolation Forest · Contamination:{" "}
                     {formatPercent(metrics.isolation_forest_contamination)} · Outlier AUC:{" "}
                     {metrics.isolation_forest_auc !== undefined
@@ -479,29 +497,29 @@ export default function AlertsHistoryScreen() {
               </View>
             ) : null}
 
-            <View className="mt-1 flex-row flex-wrap gap-3 border-t border-[#1E293B] pt-2.5">
-              <Text className="text-xs text-[#9CA3AF]">
+            <View className="mt-1 flex-row flex-wrap gap-4 border-t border-[#334155] pt-3">
+              <Text className="text-[13px] text-[#CBD5E1]">
                 Features:{" "}
-                <Text className="font-semibold text-[#D1D5DB]">
+                <Text className="font-bold text-[#F8FAFC]">
                   {metrics.feature_count}
                 </Text>
               </Text>
-              <Text className="text-xs text-[#9CA3AF]">
+              <Text className="text-[13px] text-[#CBD5E1]">
                 Train Samples:{" "}
-                <Text className="font-semibold text-[#D1D5DB]">
+                <Text className="font-bold text-[#F8FAFC]">
                   {formatCompactNumber(metrics.train_samples)}
                 </Text>
               </Text>
-              <Text className="text-xs text-[#9CA3AF]">
+              <Text className="text-[13px] text-[#CBD5E1]">
                 Test Samples:{" "}
-                <Text className="font-semibold text-[#D1D5DB]">
+                <Text className="font-bold text-[#F8FAFC]">
                   {formatCompactNumber(metrics.test_samples)}
                 </Text>
               </Text>
               {metrics.dataset_source ? (
-                <Text className="text-xs text-[#9CA3AF]">
+                <Text className="text-[13px] text-[#CBD5E1]">
                   Dataset:{" "}
-                  <Text className="font-semibold text-[#67E8F9]">
+                  <Text className="font-bold text-[#67E8F9]">
                     {metrics.dataset_source}
                   </Text>
                 </Text>
@@ -513,36 +531,40 @@ export default function AlertsHistoryScreen() {
 
       {/* Search, Severity, Protocol & Sort Bar */}
       <View
-        style={{
-          backgroundColor: "rgba(8, 12, 22, 0.88)",
-          borderTopColor: "rgba(255, 255, 255, 0.08)",
-        }}
-        className="gap-2.5 rounded-2xl border border-[#1E293B] p-3.5"
+        style={SURFACE_CARD_STYLE}
+        className="gap-3 rounded-2xl border p-4"
       >
-        <View className="min-h-[42px] flex-row items-center gap-2 rounded-lg border border-[#1E293B] bg-[#04070E] px-3">
-          <Search size={16} color="#9CA3AF" />
+        <View
+          style={{
+            backgroundColor: SOC_COLORS.bgNested,
+            borderColor: SOC_COLORS.borderStrong,
+          }}
+          className="min-h-[46px] flex-row items-center gap-2.5 rounded-xl border px-3.5"
+        >
+          <Search size={17} color="#CBD5E1" />
           <TextInput
             value={searchQuery}
             onChangeText={handleSearchChange}
             maxLength={128}
             placeholder="Search by IP, port, service, rule, or attack family..."
-            placeholderTextColor="#9CA3AF"
+            placeholderTextColor="#94A3B8"
             accessibilityLabel="Search historical alerts"
-            className="flex-1 py-2 text-xs text-[#F9FAFB]"
+            style={{ fontSize: 15 }}
+            className="flex-1 py-2.5 text-[#F8FAFC]"
           />
           {searchQuery.length > 0 ? (
             <Pressable
               onPress={() => setSearchQuery("")}
               accessibilityRole="button"
               accessibilityLabel="Clear search query"
-              className="min-h-[36px] min-w-[36px] items-center justify-center"
+              className="min-h-[38px] min-w-[38px] items-center justify-center rounded-lg"
             >
-              <X size={15} color="#9CA3AF" />
+              <X size={16} color="#CBD5E1" />
             </Pressable>
           ) : null}
         </View>
 
-        <View className="flex-row flex-wrap items-center justify-between gap-2">
+        <View className="flex-row flex-wrap items-center justify-between gap-2.5">
           <View className="flex-row flex-wrap gap-2">
             {FILTER_OPTIONS.map((option) => {
               const isSelected = severityFilter === option;
@@ -557,28 +579,28 @@ export default function AlertsHistoryScreen() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: isSelected }}
                   accessibilityLabel={`Filter alert history by ${option}`}
-                  className="min-h-[36px] flex-row items-center gap-1.5 rounded-lg border px-3 py-1.5"
+                  className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border px-3.5 py-1.5"
                   style={{
                     backgroundColor: isSelected
-                      ? visual?.bg ?? "rgba(6, 182, 212, 0.18)"
-                      : "#04070E",
+                      ? visual?.bg ?? "rgba(6, 182, 212, 0.22)"
+                      : SOC_COLORS.bgNested,
                     borderColor: isSelected
-                      ? visual?.border ?? "rgba(6, 182, 212, 0.55)"
-                      : "#1E293B",
+                      ? visual?.accent ?? SOC_COLORS.borderActiveCyan
+                      : SOC_COLORS.borderSubtle,
                   }}
                 >
                   {Icon ? (
                     <Icon
-                      size={13}
-                      color={isSelected ? visual?.text : "#9CA3AF"}
+                      size={14}
+                      color={isSelected ? visual?.text : "#CBD5E1"}
                     />
                   ) : null}
                   <Text
-                    className="text-xs font-bold"
+                    className="text-xs font-bold tracking-wide"
                     style={{
                       color: isSelected
                         ? visual?.text ?? "#67E8F9"
-                        : "#D1D5DB",
+                        : "#E2E8F0",
                     }}
                   >
                     {option}
@@ -588,15 +610,15 @@ export default function AlertsHistoryScreen() {
             })}
           </View>
 
-          <Text className="text-xs text-[#9CA3AF]">
+          <Text className="text-[13px] font-semibold text-[#CBD5E1]">
             {filteredAlerts.length} matching records
           </Text>
         </View>
 
         {/* Interactive Protocol Filter + Sort Order Row */}
-        <View className="flex-row flex-wrap items-center justify-between gap-2 border-t border-[#1E293B] pt-2.5">
-          <View className="flex-row flex-wrap items-center gap-1.5">
-            <Text className="mr-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+        <View className="flex-row flex-wrap items-center justify-between gap-2.5 border-t border-[#334155] pt-3">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="mr-1 text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
               Proto
             </Text>
             {PROTOCOL_OPTIONS.map((proto) => {
@@ -607,17 +629,19 @@ export default function AlertsHistoryScreen() {
                   onPress={() => setProtocolFilter(proto)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  className="rounded-md border px-2.5 py-1"
+                  className="min-h-[34px] justify-center rounded-lg border px-3 py-1"
                   style={{
                     backgroundColor: selected
-                      ? "rgba(6, 182, 212, 0.18)"
-                      : "#04070E",
-                    borderColor: selected ? "rgba(6, 182, 212, 0.55)" : "#1E293B",
+                      ? "rgba(6, 182, 212, 0.22)"
+                      : SOC_COLORS.bgNested,
+                    borderColor: selected
+                      ? SOC_COLORS.borderActiveCyan
+                      : SOC_COLORS.borderSubtle,
                   }}
                 >
                   <Text
-                    className="font-mono text-[11px] font-bold"
-                    style={{ color: selected ? "#67E8F9" : "#94A3B8" }}
+                    className="font-mono text-xs font-bold"
+                    style={{ color: selected ? "#67E8F9" : "#E2E8F0" }}
                   >
                     {proto}
                   </Text>
@@ -626,8 +650,8 @@ export default function AlertsHistoryScreen() {
             })}
           </View>
 
-          <View className="flex-row flex-wrap items-center gap-1.5">
-            <Text className="mr-1 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="mr-1 text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
               Sort
             </Text>
             {([
@@ -642,17 +666,19 @@ export default function AlertsHistoryScreen() {
                   onPress={() => setSortMode(s.id)}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
-                  className="rounded-md border px-2.5 py-1"
+                  className="min-h-[34px] justify-center rounded-lg border px-3 py-1"
                   style={{
                     backgroundColor: selected
-                      ? "rgba(16, 185, 129, 0.16)"
-                      : "#04070E",
-                    borderColor: selected ? "rgba(16, 185, 129, 0.55)" : "#1E293B",
+                      ? "rgba(16, 185, 129, 0.20)"
+                      : SOC_COLORS.bgNested,
+                    borderColor: selected
+                      ? SOC_COLORS.borderActiveEmerald
+                      : SOC_COLORS.borderSubtle,
                   }}
                 >
                   <Text
-                    className="text-[11px] font-bold"
-                    style={{ color: selected ? "#6EE7B7" : "#94A3B8" }}
+                    className="text-xs font-bold"
+                    style={{ color: selected ? "#6EE7B7" : "#E2E8F0" }}
                   >
                     {s.label}
                   </Text>
