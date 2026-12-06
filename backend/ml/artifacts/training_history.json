@@ -1,0 +1,35 @@
+[
+  {
+    "round": 1,
+    "epoch": 1,
+    "elapsed_sec": 171.6,
+    "lr": 0.001494,
+    "train_loss": 0.11384,
+    "val_acc": 0.9479,
+    "val_f1": 0.955,
+    "val_auc": 0.9932,
+    "improved": true
+  },
+  {
+    "round": 1,
+    "epoch": 2,
+    "elapsed_sec": 198.0,
+    "lr": 0.001474,
+    "train_loss": 0.08503,
+    "val_acc": 0.9586,
+    "val_f1": 0.965,
+    "val_auc": 0.9946,
+    "improved": true
+  },
+  {
+    "round": 1,
+    "epoch": 3,
+    "elapsed_sec": 248.4,
+    "lr": 0.001443,
+    "train_loss": 0.07702,
+    "val_acc": 0.9607,
+    "val_f1": 0.9665,
+    "val_auc": 0.9954,
+    "improved": true
+  }
+]

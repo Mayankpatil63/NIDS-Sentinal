@@ -1,0 +1,391 @@
+import React, { useEffect, useMemo } from "react";
+import { FlatList, Pressable, Text, View } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
+import {
+  RefreshCw,
+  ShieldCheck,
+  ShieldExclamationPoint,
+  Wifi,
+  WifiOff,
+  X,
+} from "lucide-react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { AlertDetailSheet } from "@/components/AlertDetailSheet";
+import { AlertFeedItem } from "@/components/AlertFeedItem";
+import { AttackBreakdownCard } from "@/components/AttackBreakdownCard";
+import ElectricLogo from "@/components/ElectricLogo";
+import GlitchText from "@/components/GlitchText";
+import { LiveCaptureControls } from "@/components/LiveCaptureControls";
+import { SeverityCards } from "@/components/SeverityCards";
+import { ThroughputChart } from "@/components/ThroughputChart";
+import { SEVERITY_CONFIG, SEVERITY_ORDER } from "@/lib/severity";
+import { useNidsStore } from "@/store/useNidsStore";
+import type { AlertItem, Severity } from "@/types/nids";
+
+const FILTER_OPTIONS: ("ALL" | Severity)[] = ["ALL", ...SEVERITY_ORDER];
+
+const NIDS_LOGO_SVG = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><path d="M64 10L18 28v34c0 28.5 19.6 52.8 46 58 26.4-5.2 46-29.5 46-58V28L64 10z" fill="#fff"/></svg>'
+)}`;
+
+export default function LiveMonitorScreen() {
+  const isFocused = useIsFocused();
+  const connectionStatus = useNidsStore((s) => s.connectionStatus);
+  const alerts = useNidsStore((s) => s.alerts);
+  const stats = useNidsStore((s) => s.stats);
+  const throughputHistory = useNidsStore((s) => s.throughputHistory);
+  const severityFilter = useNidsStore((s) => s.severityFilter);
+  const selectedAlert = useNidsStore((s) => s.selectedAlert);
+  const captureMode = useNidsStore((s) => s.captureMode);
+  const isCommandPending = useNidsStore((s) => s.isCommandPending);
+  const lastError = useNidsStore((s) => s.lastError);
+
+  const setSeverityFilter = useNidsStore((s) => s.setSeverityFilter);
+  const setSelectedAlert = useNidsStore((s) => s.setSelectedAlert);
+  const clearError = useNidsStore((s) => s.clearError);
+  const hydrateInitial = useNidsStore((s) => s.hydrateInitial);
+  const connectWebSocket = useNidsStore((s) => s.connectWebSocket);
+  const disconnectWebSocket = useNidsStore((s) => s.disconnectWebSocket);
+  const setCaptureMode = useNidsStore((s) => s.setCaptureMode);
+  const clearStoredAlerts = useNidsStore((s) => s.clearStoredAlerts);
+
+  useEffect(() => {
+    void hydrateInitial();
+    connectWebSocket();
+    return () => {
+      disconnectWebSocket();
+    };
+  }, [connectWebSocket, disconnectWebSocket, hydrateInitial]);
+
+  const filteredAlerts = useMemo(() => {
+    if (severityFilter === "ALL") return alerts;
+    return alerts.filter((a) => a.severity === severityFilter);
+  }, [alerts, severityFilter]);
+
+  const filterCounts = useMemo(() => {
+    const counts: Record<"ALL" | Severity, number> = {
+      ALL: alerts.length,
+      CRITICAL: 0,
+      HIGH: 0,
+      MEDIUM: 0,
+      LOW: 0,
+    };
+    for (const alert of alerts) {
+      if (alert.severity in counts) {
+        counts[alert.severity] += 1;
+      }
+    }
+    return counts;
+  }, [alerts]);
+
+  const statusMeta = useMemo(() => {
+    switch (connectionStatus) {
+      case "connected":
+        return {
+          label: "CONNECTED",
+          text: "#6EE7B7",
+          bg: "rgba(16, 185, 129, 0.16)",
+          border: "rgba(16, 185, 129, 0.45)",
+          dot: "#10B981",
+          Icon: Wifi,
+        };
+      case "connecting":
+        return {
+          label: "CONNECTING",
+          text: "#FCD34D",
+          bg: "rgba(245, 158, 11, 0.16)",
+          border: "rgba(245, 158, 11, 0.45)",
+          dot: "#F59E0B",
+          Icon: RefreshCw,
+        };
+      default:
+        return {
+          label: "DISCONNECTED",
+          text: "#FCA5A5",
+          bg: "rgba(239, 68, 68, 0.16)",
+          border: "rgba(239, 68, 68, 0.45)",
+          dot: "#EF4444",
+          Icon: WifiOff,
+        };
+    }
+  }, [connectionStatus]);
+
+  const headerElement = (
+    <View className="gap-4 pb-3">
+      {/* Top SOC Command Header */}
+      <View className="flex-row flex-wrap items-center justify-between gap-3 pt-1">
+        <View
+          className="flex-row items-center gap-3 rounded-2xl border border-[#1F2937] px-3.5 py-2.5"
+          style={{
+            backgroundColor: "rgba(3, 6, 14, 0.96)",
+          }}
+        >
+          <View
+            className="h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-[#06B6D4]/45"
+            style={{ backgroundColor: "#030712" }}
+          >
+            {isFocused ? (
+              <ElectricLogo
+                src={NIDS_LOGO_SVG}
+                color="#cffafe"
+                glowColor="#06b6d4"
+                scale={0.72}
+                intensity={1.05}
+                glow={1.1}
+                thickness={1.4}
+                strands={4}
+                bend={0.55}
+                crackle={1.35}
+                arcs={1}
+                flicker={0.5}
+                fill={0.14}
+                speed={2.4}
+                interactive={true}
+              />
+            ) : (
+              <ShieldExclamationPoint size={22} color="#06B6D4" />
+            )}
+          </View>
+          <View>
+            <Text className="text-xl font-black tracking-wider text-[#F9FAFB]">
+              NIDS SENTINEL
+            </Text>
+            <Text className="mt-0.5 text-xs text-[#9CA3AF]">
+              Hybrid Signature + ML/DL Intrusion Monitor
+            </Text>
+          </View>
+        </View>
+
+        <View className="flex-row items-center gap-2">
+          <View
+            className="min-h-[36px] flex-row items-center gap-2 rounded-full border px-3 py-1.5"
+            style={{
+              backgroundColor: statusMeta.bg,
+              borderColor: statusMeta.border,
+            }}
+            accessibilityLabel={`Telemetry stream status: ${statusMeta.label}`}
+          >
+            <View
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: statusMeta.dot }}
+            />
+            <statusMeta.Icon size={14} color={statusMeta.text} />
+            {connectionStatus === "disconnected" ? (
+              <GlitchText
+                mode="rgb"
+                trigger="always"
+                speed={0.8}
+                intensity={0.45}
+                offset={4}
+                fontSize={12}
+                fontWeight={700}
+                color={statusMeta.text}
+                shadowColors={["#ef4444", "#06b6d4"]}
+                style={{ letterSpacing: "0.05em" }}
+              >
+                {statusMeta.label}
+              </GlitchText>
+            ) : (
+              <Text
+                className="text-xs font-bold tracking-wider"
+                style={{ color: statusMeta.text }}
+              >
+                {statusMeta.label}
+              </Text>
+            )}
+          </View>
+
+          {connectionStatus === "disconnected" ? (
+            <Pressable
+              onPress={() => {
+                void hydrateInitial();
+                connectWebSocket();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Reconnect telemetry WebSocket"
+              className="min-h-[36px] flex-row items-center gap-1.5 rounded-full border border-[#1F2937] bg-[#111827] px-3 py-1.5"
+            >
+              <RefreshCw size={13} color="#67E8F9" />
+              <Text className="text-xs font-semibold text-[#67E8F9]">
+                Reconnect
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+
+      {/* Error Alert Banner */}
+      {lastError ? (
+        <View className="flex-row items-center justify-between gap-2 rounded-xl border border-[#EF4444]/45 bg-[#EF4444]/15 px-3.5 py-2.5">
+          <View className="flex-1 gap-0.5">
+            <GlitchText
+              mode="slices"
+              trigger="always"
+              speed={0.8}
+              intensity={0.45}
+              offset={5}
+              fontSize={12}
+              fontWeight={800}
+              color="#FCA5A5"
+              shadowColors={["#ef4444", "#06b6d4"]}
+              style={{ letterSpacing: "0.06em" }}
+            >
+              SYSTEM ERROR
+            </GlitchText>
+            <Text className="text-xs font-medium text-[#FCA5A5]">
+              {lastError}
+            </Text>
+          </View>
+          <Pressable
+            onPress={clearError}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss error message"
+            className="min-h-[36px] min-w-[36px] items-center justify-center rounded-lg"
+          >
+            <X size={16} color="#FCA5A5" />
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* KPI Cards & Severity Breakdown */}
+      <SeverityCards stats={stats} />
+
+      {/* Live Capture Controls */}
+      <LiveCaptureControls
+        captureMode={captureMode}
+        isPending={isCommandPending}
+        alertCount={alerts.length}
+        onChangeMode={setCaptureMode}
+        onClearAlerts={() => void clearStoredAlerts()}
+      />
+
+      {/* Real-time Throughput Chart */}
+      <ThroughputChart data={throughputHistory} stats={stats} />
+
+      {/* Attack Family Breakdown & Top Flagged Hosts */}
+      <AttackBreakdownCard
+        alerts={alerts}
+        stats={stats}
+        onSelectAlert={setSelectedAlert}
+      />
+
+      {/* Live Alert Feed Header & Filter Bar */}
+      <View className="mt-1 gap-2.5">
+        <View className="flex-row items-center justify-between">
+          <Text className="text-sm font-bold text-[#F9FAFB]">
+            Live Intrusion Feed
+          </Text>
+          <Text className="text-xs text-[#9CA3AF]">
+            Showing {filteredAlerts.length} of {alerts.length} recent
+          </Text>
+        </View>
+
+        <View className="flex-row flex-wrap gap-2">
+          {FILTER_OPTIONS.map((option) => {
+            const isSelected = severityFilter === option;
+            const visual =
+              option === "ALL" ? null : SEVERITY_CONFIG[option];
+            const Icon = visual?.icon;
+
+            return (
+              <Pressable
+                key={option}
+                onPress={() => setSeverityFilter(option)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isSelected }}
+                accessibilityLabel={`Filter live alerts by ${option}`}
+                className="min-h-[36px] flex-row items-center gap-1.5 rounded-lg border px-3 py-1.5"
+                style={{
+                  backgroundColor: isSelected
+                    ? visual?.bg ?? "rgba(6, 182, 212, 0.18)"
+                    : "#111827",
+                  borderColor: isSelected
+                    ? visual?.border ?? "rgba(6, 182, 212, 0.55)"
+                    : "#1F2937",
+                }}
+              >
+                {Icon ? (
+                  <Icon
+                    size={13}
+                    color={isSelected ? visual?.text : "#9CA3AF"}
+                  />
+                ) : null}
+                <Text
+                  className="text-xs font-bold"
+                  style={{
+                    color: isSelected
+                      ? visual?.text ?? "#67E8F9"
+                      : "#D1D5DB",
+                  }}
+                >
+                  {option}
+                </Text>
+                <Text className="text-xs text-[#9CA3AF]">
+                  ({filterCounts[option]})
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+
+  const renderEmpty = () => (
+    <View
+      style={{ backgroundColor: "rgba(13, 20, 36, 0.84)" }}
+      className="items-center justify-center rounded-2xl border border-dashed border-[#1E293B] px-6 py-10"
+    >
+      <ShieldCheck size={28} color="#10B981" />
+      <Text className="mt-3 text-sm font-bold text-[#F9FAFB]">
+        {severityFilter === "ALL"
+          ? "No Intrusion Alerts Recorded Yet"
+          : `No ${severityFilter} Alerts in Buffer`}
+      </Text>
+      <Text className="mt-1 text-center text-xs text-[#9CA3AF]">
+        {severityFilter === "ALL"
+          ? "Listening for live network intrusions via Scapy capture, stateful signature rules, and ML/DL ensemble inference."
+          : `No ${severityFilter} alerts recorded in the live buffer.`}
+      </Text>
+    </View>
+  );
+
+  return (
+    <SafeAreaView
+      edges={["top"]}
+      pointerEvents={isFocused ? "auto" : "none"}
+      style={{
+        flex: 1,
+        backgroundColor: "transparent",
+        display: isFocused ? "flex" : "none",
+      }}
+      className="flex-1"
+    >
+      <FlatList<AlertItem>
+        data={filteredAlerts}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => (
+          <AlertFeedItem alert={item} onPress={setSelectedAlert} />
+        )}
+        ListHeaderComponent={headerElement}
+        ListEmptyComponent={renderEmpty}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          paddingBottom: 28,
+          maxWidth: 1280,
+          width: "100%",
+          alignSelf: "center",
+        }}
+        initialNumToRender={12}
+        maxToRenderPerBatch={15}
+        windowSize={7}
+      />
+
+      <AlertDetailSheet
+        alert={selectedAlert}
+        onClose={() => setSelectedAlert(null)}
+      />
+    </SafeAreaView>
+  );
+}
