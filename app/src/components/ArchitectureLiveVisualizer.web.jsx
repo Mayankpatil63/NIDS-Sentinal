@@ -246,6 +246,16 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
     };
   };
 
+  const switchStreamMode = nextMode => {
+    if (nextMode === streamMode) return;
+    sparkDataRef.current = [];
+    setSparkPoints([]);
+    setEventLog([]);
+    setNodes(createInitialNodes());
+    setLastScenario(nextMode === 'demo' ? 'normal' : 'live_host');
+    setStreamMode(nextMode);
+  };
+
   const applyTelemetryPayload = payload => {
     if (!payload) return;
     if (payload.nodes) {
@@ -259,7 +269,11 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
         return next;
       });
     }
-    const events = Array.isArray(payload.events) ? payload.events : [];
+    const rawEvents = Array.isArray(payload.events) ? payload.events : [];
+    const events =
+      streamMode === 'live'
+        ? rawEvents.filter(ev => !String(ev?.id || '').startsWith('demo-'))
+        : rawEvents;
     if (events.length > 0) {
       setEventLog(prev => [...events.slice().reverse(), ...prev].slice(0, 60));
       spawnPacketParticles(events);
@@ -272,7 +286,11 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
     const point = { anomaly: anom, pps };
     sparkDataRef.current = [...sparkDataRef.current, point].slice(-48);
     setSparkPoints(sparkDataRef.current);
-    if (payload.scenario) setLastScenario(payload.scenario);
+    if (streamMode === 'demo' && payload.scenario) {
+      setLastScenario(payload.scenario);
+    } else if (streamMode === 'live') {
+      setLastScenario('live_host');
+    }
   };
 
   // Live WebSocket subscription (/ws/telemetry)
@@ -396,12 +414,9 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
   }, [isActive, streamMode]);
 
   const handleInjectBurst = scenario => {
+    if (streamMode !== 'demo') return;
     if (!ALLOWED_BURST_SCENARIOS.has(scenario)) return;
     setLastScenario(scenario);
-    if (streamMode === 'live' && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-      wsRef.current.send(JSON.stringify({ action: 'inject', scenario }));
-      return;
-    }
     const events = buildDemoBurstEvents(scenario);
     const peak = Math.max(...events.map(e => e.anomaly_score), 0);
     const hasBlock = events.some(e => e.action === 'BLOCK');
@@ -1003,10 +1018,24 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <span
             style={{
-              fontSize: 12,
+              fontSize: 11,
               padding: '5px 12px',
-              borderRadius: 999,
-              border: '1px solid #475569',
+              borderRadius: 6,
+              border: `1px solid ${streamMode === 'demo' ? '#78350F' : '#164E63'}`,
+              backgroundColor: streamMode === 'demo' ? 'rgba(245, 158, 11, 0.12)' : 'rgba(6, 182, 212, 0.1)',
+              color: streamMode === 'demo' ? '#FBBF24' : '#22D3EE',
+              fontWeight: 700,
+              letterSpacing: '0.04em',
+            }}
+          >
+            {streamMode === 'demo' ? 'DEMO SANDBOX ACTIVE' : 'REAL LIVE TELEMETRY'}
+          </span>
+          <span
+            style={{
+              fontSize: 11,
+              padding: '5px 12px',
+              borderRadius: 6,
+              border: '1px solid #334155',
               backgroundColor: '#070B14',
               color:
                 wsState === 'connected'
@@ -1018,25 +1047,12 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
             }}
           >
             {streamMode === 'demo'
-              ? 'DEMO STREAM ACTIVE'
+              ? `SCENARIO: ${String(lastScenario).toUpperCase()}`
               : wsState === 'connected'
                 ? 'WS /ws/telemetry CONNECTED'
                 : wsState === 'connecting'
                   ? 'WS CONNECTING...'
                   : 'WS DISCONNECTED'}
-          </span>
-          <span
-            style={{
-              fontSize: 12,
-              padding: '5px 12px',
-              borderRadius: 999,
-              border: '1px solid #475569',
-              backgroundColor: '#070B14',
-              color: '#E2E8F0',
-              fontWeight: 600,
-            }}
-          >
-            SCENARIO: {String(lastScenario).toUpperCase()}
           </span>
         </div>
       </div>
@@ -1498,11 +1514,11 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
           </div>
         </div>
 
-        {/* Dock 3: Stream Mode & Burst Injection Controls */}
+        {/* Dock 3: Stream Mode & Demo Sandbox Controls */}
         <div
           style={{
             backgroundColor: '#060912',
-            border: '1px solid #334155',
+            border: '1px solid #1E293B',
             borderRadius: 12,
             padding: 12,
             display: 'flex',
@@ -1512,8 +1528,8 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
-              TELEMETRY SOURCE &amp; BURST INJECTOR
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC', letterSpacing: '0.04em' }}>
+              TELEMETRY SOURCE &amp; MODE LOCK
             </span>
           </div>
 
@@ -1522,15 +1538,15 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
               gap: 6,
-              backgroundColor: '#0B101D',
+              backgroundColor: '#090D16',
               padding: 4,
               borderRadius: 8,
-              border: '1px solid #334155',
+              border: '1px solid #1E293B',
             }}
           >
             <button
               type="button"
-              onClick={() => setStreamMode('live')}
+              onClick={() => switchStreamMode('live')}
               style={{
                 padding: '7px 8px',
                 borderRadius: 6,
@@ -1539,15 +1555,15 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
                 fontFamily: MONO_FONT,
                 fontSize: 11,
                 fontWeight: 700,
-                backgroundColor: streamMode === 'live' ? 'rgba(6, 182, 212, 0.22)' : 'transparent',
+                backgroundColor: streamMode === 'live' ? 'rgba(6, 182, 212, 0.2)' : 'transparent',
                 color: streamMode === 'live' ? '#22D3EE' : '#94A3B8',
               }}
             >
-              Live WebSocket
+              Real Live Stream
             </button>
             <button
               type="button"
-              onClick={() => setStreamMode('demo')}
+              onClick={() => switchStreamMode('demo')}
               style={{
                 padding: '7px 8px',
                 borderRadius: 6,
@@ -1556,47 +1572,91 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
                 fontFamily: MONO_FONT,
                 fontSize: 11,
                 fontWeight: 700,
-                backgroundColor: streamMode === 'demo' ? 'rgba(245, 158, 11, 0.22)' : 'transparent',
+                backgroundColor: streamMode === 'demo' ? 'rgba(245, 158, 11, 0.2)' : 'transparent',
                 color: streamMode === 'demo' ? '#FBBF24' : '#94A3B8',
               }}
             >
-              Demo Mode
+              Demo Sandbox
             </button>
           </div>
 
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: 8,
-            }}
-          >
-            {[
-              { id: 'normal', label: 'Normal Traffic', color: '#22D3EE', bg: 'rgba(6,182,212,0.12)', border: 'rgba(6,182,212,0.4)' },
-              { id: 'port_scan', label: 'Port Scan', color: '#FBBF24', bg: 'rgba(245,158,11,0.12)', border: 'rgba(245,158,11,0.45)' },
-              { id: 'syn_flood', label: 'SYN Flood', color: '#FB7185', bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.5)' },
-              { id: 'sqli', label: 'SQLi Burst', color: '#FB7185', bg: 'rgba(239,68,68,0.14)', border: 'rgba(239,68,68,0.5)' },
-            ].map(btn => (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={() => handleInjectBurst(btn.id)}
+          {streamMode === 'demo' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 10.5, color: '#FCD34D', letterSpacing: '0.03em' }}>
+                SIMULATION SANDBOX: Synthetic packet bursts stay isolated from Real Live telemetry.
+              </div>
+              <div
                 style={{
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  fontFamily: MONO_FONT,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  backgroundColor: btn.bg,
-                  border: `1px solid ${btn.border}`,
-                  color: btn.color,
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 8,
                 }}
               >
-                {btn.label}
+                {[
+                  { id: 'normal', label: 'Normal Traffic', color: '#22D3EE', bg: 'rgba(6,182,212,0.1)', border: '#155E75' },
+                  { id: 'port_scan', label: 'Port Scan', color: '#FBBF24', bg: 'rgba(245,158,11,0.1)', border: '#78350F' },
+                  { id: 'syn_flood', label: 'SYN Flood', color: '#FB7185', bg: 'rgba(239,68,68,0.12)', border: '#7F1D1D' },
+                  { id: 'sqli', label: 'SQLi Burst', color: '#FB7185', bg: 'rgba(239,68,68,0.12)', border: '#7F1D1D' },
+                ].map(btn => (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => handleInjectBurst(btn.id)}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      fontFamily: MONO_FONT,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      backgroundColor: btn.bg,
+                      border: `1px solid ${btn.border}`,
+                      color: btn.color,
+                    }}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div
+              style={{
+                borderRadius: 8,
+                border: '1px solid #1E293B',
+                backgroundColor: '#090D16',
+                padding: '10px 12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+              }}
+            >
+              <div style={{ fontSize: 11, fontWeight: 700, color: '#67E8F9' }}>
+                LIVE TELEMETRY LOCKED (READ-ONLY)
+              </div>
+              <div style={{ fontSize: 11, lineHeight: 1.45, color: '#94A3B8' }}>
+                Synthetic attack generators are hidden in Real Live mode so simulated traffic cannot be confused with genuine NIC alerts.
+              </div>
+              <button
+                type="button"
+                onClick={() => switchStreamMode('demo')}
+                style={{
+                  alignSelf: 'flex-start',
+                  padding: '6px 10px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  fontFamily: MONO_FONT,
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  backgroundColor: 'rgba(245,158,11,0.1)',
+                  border: '1px solid #78350F',
+                  color: '#FBBF24',
+                }}
+              >
+                Open Demo Sandbox →
               </button>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

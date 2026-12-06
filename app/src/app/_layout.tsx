@@ -145,19 +145,19 @@ export default function RootLayout() {
             }}
           >
             <GradientASCII
-              colors={["#0891b2", "#06b6d4", "#38bdf8", "#a5f3fc"]}
+              colors={["#0e7490", "#0891b2", "#22d3ee", "#67e8f9"]}
               shape="horizon"
               characters=" 01"
               cellSize={18}
-              density={0.85}
-              glyphOpacity={0.95}
-              gradientOpacity={0.14}
-              glow={0.34}
-              flicker={0.22}
+              density={0.68}
+              glyphOpacity={0.58}
+              gradientOpacity={0.12}
+              glow={0.18}
+              flicker={0.14}
               softness={0.62}
-              flow={0.5}
-              speed={0.72}
-              grain={0.04}
+              flow={0.45}
+              speed={0.65}
+              grain={0.03}
               mouseInteraction={true}
               clickEffect="wave"
               intro={true}

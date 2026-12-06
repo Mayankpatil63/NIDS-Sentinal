@@ -17,40 +17,45 @@ const SECTORS = [
     id: 'ingress',
     code: 'SEC-01',
     name: 'NIC & Packet Ingress',
-    role: 'Scapy AsyncSniffer · BPF IPv4 Perimeter',
-    triggers: 'SYN_FLOOD / PORT_SCAN',
+    role: 'Outer Turbine Shroud · Scapy BPF Perimeter',
+    nominalColor: '#F59E0B',
+    nominalEdge: '#FDE68A',
   },
   {
     id: 'flow',
     code: 'SEC-02',
-    name: '10s Flow & Feature Ring',
-    role: 'Sliding Window Deque · 45-dim NSL-KDD Tensor',
-    triggers: 'ICMP_SWEEP / Flood Burst',
+    name: '10s Flow & Caliper Array',
+    role: 'Counter-Rotating Arcs · 45-dim NSL-KDD Extractor',
+    nominalColor: '#D97706',
+    nominalEdge: '#FBBF24',
   },
   {
     id: 'neural',
     code: 'SEC-03',
-    name: 'ML / DL Neural Core',
-    role: 'RF Binary + RF Multi + PyTorch 1D-CNN + IsoForest',
-    triggers: 'Zero-Day / U2R Anomaly',
+    name: 'Vascular Neural Core',
+    role: 'Inner Branching Network · RF + 1D-CNN + IsoForest',
+    nominalColor: '#EA580C',
+    nominalEdge: '#FDBA74',
   },
   {
     id: 'app_layer',
     code: 'SEC-04',
-    name: 'API & Payload Guard',
-    role: 'HTTP / SQLi / R2L Pattern Inspector',
-    triggers: 'SQLI_SIGNATURE / R2L',
+    name: 'API & Payload Conduits',
+    role: 'Calibrated Telemetry Rings · HTTP/SQLi Guard',
+    nominalColor: '#38BDF8',
+    nominalEdge: '#BAE6FD',
   },
   {
     id: 'firewall',
     code: 'SEC-05',
-    name: 'Correlator & Policy Sink',
-    role: '2.5s Dedup · SQLite WAL · Firewall Drop',
-    triggers: 'Cascading Intrusions',
+    name: 'Central Aperture & Policy',
+    role: 'Inner Nucleus & SQLite WAL Enforcement Core',
+    nominalColor: '#FBBF24',
+    nominalEdge: '#FEF08A',
   },
 ];
 
-function createInitialSectorDamage() {
+function createEmptyDamage() {
   return {
     ingress: 0,
     flow: 0,
@@ -61,87 +66,72 @@ function createInitialSectorDamage() {
 }
 
 /**
- * Compute exact visual color & severity label from sector damage (0..100):
- * - 0       : Luminous Holographic Cyan (#22D3EE)
- * - 1..39   : Live Attack Red (#EF4444)
- * - 40..99  : Progressively Darker Crimson (#DC2626 -> #7F1D1D -> #2E0404)
- * - 100     : Destroyed Dead Black (#050507)
+ * Compute sector visual progression:
+ * - 0       : Nominal Hologram Color (warm gold/amber/cyan matching reference art)
+ * - 1..39   : Live Attack Vivid Red (#FF2B2B)
+ * - 40..99  : Darkening Crimson Blood (#DC2626 -> #7F1D1D -> #2C0404)
+ * - 100     : Destroyed Dead Black (#040406), stalled rotation & dimmed edges
  */
-export function sectorVisualForDamage(damageRaw) {
+export function sectorVisualForDamage(damageRaw, sectorSpec) {
   const dmg = Math.max(0, Math.min(100, Number(damageRaw) || 0));
   if (dmg >= 100) {
     return {
-      hex: '#050507',
+      hex: '#040406',
       edgeHex: '#18181B',
       textHex: '#A1A1AA',
-      bgBadge: 'rgba(9, 9, 11, 0.92)',
-      borderBadge: '#3F3F46',
       status: 'DESTROYED',
       emissiveIntensity: 0.0,
-      opacity: 0.38,
+      opacity: 0.25,
       rotMult: 0.0,
     };
   }
   if (dmg <= 0) {
     return {
-      hex: '#22D3EE',
-      edgeHex: '#67E8F9',
-      textHex: '#67E8F9',
-      bgBadge: 'rgba(6, 182, 212, 0.16)',
-      borderBadge: 'rgba(34, 211, 238, 0.55)',
+      hex: sectorSpec?.nominalColor || '#F59E0B',
+      edgeHex: sectorSpec?.nominalEdge || '#FDE68A',
+      textHex: '#FCD34D',
       status: 'NOMINAL',
-      emissiveIntensity: 0.85,
+      emissiveIntensity: 0.9,
       opacity: 0.92,
       rotMult: 1.0,
     };
   }
   if (dmg < 40) {
-    const t = dmg / 40;
-    const r = 239;
-    const g = Math.round(68 - t * 24);
-    const b = Math.round(68 - t * 24);
-    const hex = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
     return {
-      hex,
+      hex: '#FF2A2A',
       edgeHex: '#FCA5A5',
       textHex: '#FCA5A5',
-      bgBadge: 'rgba(239, 68, 68, 0.22)',
-      borderBadge: 'rgba(239, 68, 68, 0.72)',
       status: 'UNDER ATTACK',
-      emissiveIntensity: 0.95,
-      opacity: 0.94,
-      rotMult: 1.25,
+      emissiveIntensity: 1.35,
+      opacity: 0.96,
+      rotMult: 1.35,
     };
   }
-  // 40..99: darken progressively from bright red (#DC2626) to deep dark blood (#2B0404)
   const k = (dmg - 40) / 59;
-  const r = Math.round(220 - k * 177);
-  const g = Math.round(38 - k * 34);
-  const b = Math.round(38 - k * 34);
+  const r = Math.round(220 - k * 176);
+  const g = Math.round(28 - k * 24);
+  const b = Math.round(28 - k * 24);
   const hex = `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
   return {
     hex,
     edgeHex: hex,
-    textHex: k > 0.6 ? '#F87171' : '#FCA5A5',
-    bgBadge: `rgba(${r}, ${g}, ${b}, 0.40)`,
-    borderBadge: hex,
+    textHex: k > 0.55 ? '#F87171' : '#FCA5A5',
     status: dmg >= 75 ? 'CRITICAL DAMAGE' : 'HIGH DAMAGE',
-    emissiveIntensity: 0.6 - k * 0.45,
-    opacity: 0.88 - k * 0.25,
-    rotMult: Math.max(0.25, 1.0 - k * 0.7),
+    emissiveIntensity: 0.85 - k * 0.65,
+    opacity: 0.9 - k * 0.3,
+    rotMult: Math.max(0.18, 1.0 - k * 0.8),
   };
 }
 
 function mapAttackToDamage(family, rule, severity) {
   const sevMult =
     severity === 'CRITICAL' || severity === 'blocked'
-      ? 1.35
+      ? 1.3
       : severity === 'HIGH'
         ? 1.0
-        : 0.7;
+        : 0.65;
   const f = String(family || '').toLowerCase();
   const r = String(rule || '').toUpperCase();
-
   const deltas = {};
   if (r.includes('SYN_FLOOD') || f === 'dos') {
     deltas.ingress = Math.round(22 * sevMult);
@@ -165,54 +155,92 @@ function mapAttackToDamage(family, rule, severity) {
   return deltas;
 }
 
+/** Deterministic PRNG so complex neural branches look surgical, never messy noise. */
+function makeRng(seed = 1337) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) % 4294967296;
+    return s / 4294967296;
+  };
+}
+
+/** Radial soft glow sprite texture so 3D particles render cleanly without square pixels. */
+function createGlowSpriteTexture() {
+  const size = 64;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+  if (g) {
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.28, 'rgba(255,255,255,0.8)');
+    grad.addColorStop(0.65, 'rgba(255,255,255,0.18)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function SystemCore3D({ isActive = true, metrics = null }) {
-  const containerRef = useRef(null);
-  const damageRef = useRef(createInitialSectorDamage());
-  const selectedSectorRef = useRef('neural');
+  const outerWrapRef = useRef(null);
+  const canvasHostRef = useRef(null);
+  const controlsRef = useRef(null);
+  const cameraRef = useRef(null);
+
+  const [mode, setMode] = useState('live'); // 'live' | 'demo'
+  const [realDamage, setRealDamage] = useState(createEmptyDamage);
+  const [demoDamage, setDemoDamage] = useState(createEmptyDamage);
+  const [selectedSector, setSelectedSector] = useState('neural');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenSource, setFullscreenSource] = useState(null); // 'zoom' | 'button' | null
+
+  const [hostProfile, setHostProfile] = useState(null);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [clientSpecs, setClientSpecs] = useState({
+    platform: 'Desktop Station',
+    cores: '-',
+    gpu: 'WebGL 2',
+  });
+
+  const activeDamage = mode === 'demo' ? demoDamage : realDamage;
+  const damageRef = useRef(activeDamage);
   const pulseQueueRef = useRef([]);
   const lastAlertIdRef = useRef(null);
+  const fullscreenLockRef = useRef(false);
 
   const liveAlerts = useNidsStore((s) => s.alerts);
   const liveStats = useNidsStore((s) => s.stats);
 
-  const [hostProfile, setHostProfile] = useState(null);
-  const [sectorDamage, setSectorDamage] = useState(createInitialSectorDamage);
-  const [selectedSector, setSelectedSector] = useState('neural');
-  const [clientSpecs, setClientSpecs] = useState({
-    platform: 'Web Host',
-    cores: '-',
-    gpu: 'WebGL',
-  });
-  const [wsConnected, setWsConnected] = useState(false);
-
-  // Sync ref for animation loop
   useEffect(() => {
-    damageRef.current = sectorDamage;
-  }, [sectorDamage]);
+    damageRef.current = activeDamage;
+  }, [activeDamage]);
 
   useEffect(() => {
-    selectedSectorRef.current = selectedSector;
-  }, [selectedSector]);
+    fullscreenLockRef.current = isFullscreen;
+  }, [isFullscreen]);
 
-  // Collect actual local client runtime metadata
+  // Collect actual local browser hardware details
   useEffect(() => {
     if (typeof navigator === 'undefined') return;
     let gpu = 'WebGL 2';
     try {
-      const probeCanvas = document.createElement('canvas');
-      const gl =
-        probeCanvas.getContext('webgl2') || probeCanvas.getContext('webgl');
+      const probe = document.createElement('canvas');
+      const gl = probe.getContext('webgl2') || probe.getContext('webgl');
       if (gl) {
         const dbg = gl.getExtension('WEBGL_debug_renderer_info');
         if (dbg) {
           const raw = gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL);
           if (raw) {
-            gpu = String(raw).replace(/ANGLE \(([^)]+)\)/, '$1').slice(0, 42);
+            gpu = String(raw).replace(/ANGLE \(([^)]+)\)/, '$1').slice(0, 44);
           }
         }
       }
     } catch {
-      // Fallback safely
+      // ignore
     }
     setClientSpecs({
       platform: navigator.platform || 'Desktop Web',
@@ -221,27 +249,27 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
     });
   }, []);
 
-  // Poll real host system profile from FastAPI
+  // Poll real host system profile
   useEffect(() => {
     if (!isActive) return;
     let cancelled = false;
-    const loadProfile = async () => {
+    const pull = async () => {
       try {
         const prof = await fetchSystemProfile();
         if (!cancelled) setHostProfile(prof);
       } catch {
-        // Keep previous snapshot cleanly
+        // keep last snapshot
       }
     };
-    void loadProfile();
-    const timer = setInterval(loadProfile, 4000);
+    void pull();
+    const timer = setInterval(pull, 3500);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
   }, [isActive]);
 
-  // Apply real-time alerts from Zustand live monitor feed to the Architecture core sectors
+  // LIVE Mode ONLY: feed real alerts into realDamage
   useEffect(() => {
     if (!liveAlerts || liveAlerts.length === 0) return;
     const newest = liveAlerts[0];
@@ -253,7 +281,7 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
       newest.rule_triggered,
       newest.severity
     );
-    setSectorDamage((prev) => {
+    setRealDamage((prev) => {
       const next = { ...prev };
       for (const [k, v] of Object.entries(deltas)) {
         next[k] = Math.min(100, (next[k] || 0) + v);
@@ -263,7 +291,7 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
     });
   }, [liveAlerts]);
 
-  // Subscribe to /ws/telemetry bursts as well
+  // LIVE Mode ONLY: listen to live telemetry WS (ignores non-real demo bursts)
   useEffect(() => {
     if (!isActive || typeof WebSocket === 'undefined') return undefined;
     const base = getApiBaseUrl();
@@ -273,27 +301,23 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
 
     try {
       ws = new WebSocket(wsUrl);
-      ws.onopen = () => {
-        if (!closed) setWsConnected(true);
-      };
-      ws.onclose = () => {
-        if (!closed) setWsConnected(false);
-      };
-      ws.onerror = () => {
-        if (!closed) setWsConnected(false);
-      };
+      ws.onopen = () => !closed && setWsConnected(true);
+      ws.onclose = () => !closed && setWsConnected(false);
+      ws.onerror = () => !closed && setWsConnected(false);
       ws.onmessage = (evt) => {
         if (typeof evt.data !== 'string' || evt.data.length > 65536) return;
         try {
           const msg = JSON.parse(evt.data);
           if (msg.type === 'telemetry_update' && Array.isArray(msg.events)) {
-            const attackEvents = msg.events.filter(
-              (ev) => ev.action === 'BLOCK' || ev.action === 'WARN'
+            const realBad = msg.events.filter(
+              (ev) =>
+                !String(ev.id || '').startsWith('demo-') &&
+                (ev.action === 'BLOCK' || ev.action === 'WARN')
             );
-            if (attackEvents.length > 0) {
-              setSectorDamage((prev) => {
+            if (realBad.length > 0) {
+              setRealDamage((prev) => {
                 const next = { ...prev };
-                for (const ev of attackEvents.slice(0, 4)) {
+                for (const ev of realBad.slice(0, 4)) {
                   const d = mapAttackToDamage(
                     ev.ml_prediction,
                     ev.rule_triggered,
@@ -309,7 +333,7 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
             }
           }
         } catch {
-          // Ignore malformed WS message
+          // ignore
         }
       };
     } catch {
@@ -323,37 +347,86 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
         try {
           ws.close();
         } catch {
-          // Ignore close error
+          // ignore
         }
       }
     };
   }, [isActive]);
 
-  // Build & animate 3D Three.js Holographic Core Sphere + Gyro Rings + Hex Shields
+  // Handle native fullscreen + Escape key cleanly
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container || !isActive) return undefined;
+    const onFsChange = () => {
+      if (typeof document === 'undefined') return;
+      if (!document.fullscreenElement && fullscreenLockRef.current) {
+        setIsFullscreen(false);
+        setFullscreenSource(null);
+      }
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape' && fullscreenLockRef.current) {
+        exitFullscreen();
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
-    const width = Math.max(280, container.clientWidth || 560);
-    const height = Math.max(360, container.clientHeight || 440);
+  const enterFullscreen = (source = 'button') => {
+    setIsFullscreen(true);
+    setFullscreenSource(source);
+    if (
+      outerWrapRef.current &&
+      typeof outerWrapRef.current.requestFullscreen === 'function' &&
+      !document.fullscreenElement
+    ) {
+      outerWrapRef.current.requestFullscreen().catch(() => {
+        // Fallback CSS fixed viewport handles fullscreen seamlessly
+      });
+    }
+  };
+
+  const exitFullscreen = () => {
+    setIsFullscreen(false);
+    setFullscreenSource(null);
+    if (cameraRef.current && controlsRef.current) {
+      const dir = cameraRef.current.position.clone().normalize();
+      cameraRef.current.position.copy(dir.multiplyScalar(7.4));
+      controlsRef.current.update();
+    }
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
+
+  // Intricate Complex 3D Three.js Scene matching Top-Left Corner Neural Gyroscope Art
+  useEffect(() => {
+    const host = canvasHostRef.current;
+    if (!host || !isActive) return undefined;
+
+    const w0 = Math.max(320, host.clientWidth || 960);
+    const h0 = Math.max(520, host.clientHeight || 660);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x020306, 0.045);
+    scene.background = new THREE.Color(0x000103);
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(0, 1.4, 7.6);
+    const camera = new THREE.PerspectiveCamera(44, w0 / h0, 0.1, 120);
+    camera.position.set(0.4, 1.35, 7.35);
+    cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
       powerPreference: 'high-performance',
       antialias: true,
-      alpha: true,
     });
-    renderer.setSize(width, height);
+    renderer.setSize(w0, h0);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.25;
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
+    host.innerHTML = '';
+    host.appendChild(renderer.domElement);
 
     let composer = null;
     let bloomPass = null;
@@ -361,10 +434,10 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
       composer = new EffectComposer(renderer);
       composer.addPass(new RenderPass(scene, camera));
       bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(width, height),
-        0.55,
-        0.35,
-        0.72
+        new THREE.Vector2(w0, h0),
+        0.78,
+        0.42,
+        0.24
       );
       composer.addPass(bloomPass);
     } catch {
@@ -375,34 +448,31 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.enablePan = false;
-    controls.minDistance = 4.5;
-    controls.maxDistance = 12.5;
+    controls.minDistance = 2.6;
+    controls.maxDistance = 12.8;
     controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.55;
+    controls.autoRotateSpeed = 0.42;
+    controlsRef.current = controls;
 
-    // Subtle spatial lights
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.45));
-    const keyLight = new THREE.PointLight(0x22d3ee, 3.2, 24);
-    keyLight.position.set(4, 4, 5);
-    scene.add(keyLight);
-    const rimLight = new THREE.PointLight(0xef4444, 2.0, 24);
-    rimLight.position.set(-5, -3, -4);
-    scene.add(rimLight);
-
-    const rootGroup = new THREE.Group();
-    scene.add(rootGroup);
+    // Zoom-in triggers Fullscreen; zooming back out from zoom-triggered fullscreen restores inline view
+    const onOrbitChange = () => {
+      const dist = camera.position.length();
+      if (dist < 4.75 && !fullscreenLockRef.current) {
+        enterFullscreen('zoom');
+      } else if (dist > 8.1 && fullscreenLockRef.current) {
+        // Exit only cleanly via zoom-out if zoomed out wide
+        setIsFullscreen(false);
+        setFullscreenSource(null);
+        if (typeof document !== 'undefined' && document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    };
+    controls.addEventListener('change', onOrbitChange);
 
     const disposableGeos = [];
     const disposableMats = [];
-    const sectorMeshes = {
-      ingress: [],
-      flow: [],
-      neural: [],
-      app_layer: [],
-      firewall: [],
-    };
-    const ringRotators = {};
-
+    const disposableTexs = [];
     const regGeo = (g) => {
       disposableGeos.push(g);
       return g;
@@ -411,189 +481,291 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
       disposableMats.push(m);
       return m;
     };
+    const regTex = (t) => {
+      disposableTexs.push(t);
+      return t;
+    };
 
-    // Helper to build a holographic orbital ring + tick notches + hex nodes
-    function buildGyroRing(sectorId, radius, tube, tiltX, tiltY, tiltZ, hexCount) {
-      const grp = new THREE.Group();
-      grp.rotation.set(tiltX, tiltY, tiltZ);
+    const spriteTex = regTex(createGlowSpriteTexture());
+    const root = new THREE.Group();
+    scene.add(root);
 
-      const mainGeo = regGeo(new THREE.TorusGeometry(radius, tube, 14, 128));
-      const mainMat = regMat(
-        new THREE.MeshStandardMaterial({
-          color: 0x22d3ee,
-          emissive: 0x06b6d4,
-          emissiveIntensity: 0.9,
-          metalness: 0.7,
-          roughness: 0.25,
-          transparent: true,
-          opacity: 0.9,
-        })
-      );
-      const torus = new THREE.Mesh(mainGeo, mainMat);
-      grp.add(torus);
-      sectorMeshes[sectorId].push({ mat: mainMat, isEdge: false });
+    const sectorBuckets = {
+      ingress: [],
+      flow: [],
+      neural: [],
+      app_layer: [],
+      firewall: [],
+    };
+    const rotators = {};
 
-      // Fine outer hairline ring
-      const hairGeo = regGeo(new THREE.TorusGeometry(radius + 0.14, 0.008, 8, 96));
-      const hairMat = regMat(
+    // Helper: create flat segmented mechanical caliper arc band
+    function addSegmentedArc(parent, sectorId, rIn, rOut, thetaStart, thetaLen, tiltX, tiltY, zOffset, opacity = 0.85, baseColor = 0xf59e0b) {
+      const geo = regGeo(new THREE.RingGeometry(rIn, rOut, 80, 1, thetaStart, thetaLen));
+      const mat = regMat(
         new THREE.MeshBasicMaterial({
-          color: 0x67e8f9,
+          color: baseColor,
+          side: THREE.DoubleSide,
           transparent: true,
-          opacity: 0.55,
+          opacity,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
         })
       );
-      grp.add(new THREE.Mesh(hairGeo, hairMat));
-      sectorMeshes[sectorId].push({ mat: hairMat, isEdge: true });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.set(tiltX, tiltY, 0);
+      mesh.position.z = zOffset;
+      parent.add(mesh);
+      sectorBuckets[sectorId].push({ mat, baseOpacity: opacity });
+    }
 
-      // Hex shield plates mounted evenly along ring perimeter
-      const hexGeo = regGeo(new THREE.CircleGeometry(0.14, 6));
-      const hexEdgeGeo = regGeo(new THREE.EdgesGeometry(hexGeo));
-      for (let i = 0; i < hexCount; i += 1) {
-        const angle = (i / hexCount) * Math.PI * 2;
-        const hexMat = regMat(
-          new THREE.MeshBasicMaterial({
-            color: 0x22d3ee,
-            transparent: true,
-            opacity: 0.25,
-            side: THREE.DoubleSide,
-          })
+    // Helper: calibrated circle hairline with 240 micro precision degree tick marks
+    function addCalibratedCircle(parent, sectorId, radius, tickCount, tiltX, tiltY, zOffset, opacity = 0.72, colorHex = 0xfde68a) {
+      const pts = [];
+      const segs = 128;
+      for (let i = 0; i < segs; i += 1) {
+        const a0 = (i / segs) * Math.PI * 2;
+        const a1 = ((i + 1) / segs) * Math.PI * 2;
+        pts.push(
+          Math.cos(a0) * radius, Math.sin(a0) * radius, zOffset,
+          Math.cos(a1) * radius, Math.sin(a1) * radius, zOffset
         );
-        const plate = new THREE.Mesh(hexGeo, hexMat);
-        plate.position.set(Math.cos(angle) * radius, Math.sin(angle) * radius, 0);
-        plate.lookAt(0, 0, 0);
-
-        const edgeMat = regMat(
-          new THREE.LineBasicMaterial({
-            color: 0x67e8f9,
-            transparent: true,
-            opacity: 0.95,
-          })
+      }
+      for (let t = 0; t < tickCount; t += 1) {
+        const a = (t / tickCount) * Math.PI * 2;
+        const major = t % 5 === 0 ? 0.11 : 0.045;
+        const r2 = radius + major;
+        pts.push(
+          Math.cos(a) * radius, Math.sin(a) * radius, zOffset,
+          Math.cos(a) * r2, Math.sin(a) * r2, zOffset
         );
-        const wire = new THREE.LineSegments(hexEdgeGeo, edgeMat);
-        plate.add(wire);
+      }
+      const geo = regGeo(new THREE.BufferGeometry());
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const mat = regMat(
+        new THREE.LineBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      const lines = new THREE.LineSegments(geo, mat);
+      lines.rotation.set(tiltX, tiltY, 0);
+      parent.add(lines);
+      sectorBuckets[sectorId].push({ mat, baseOpacity: opacity });
+    }
 
-        grp.add(plate);
-        sectorMeshes[sectorId].push({ mat: hexMat, isHexFill: true });
-        sectorMeshes[sectorId].push({ mat: edgeMat, isEdge: true });
+    // --- SECTOR 01 ('ingress'): Outer Stepped Turbine Shroud & Segmented Calipers ---
+    const ingressGrp = new THREE.Group();
+    addSegmentedArc(ingressGrp, 'ingress', 3.16, 3.38, 0.25, 2.35, 0.14, 0.06, 0.05, 0.92, 0xf59e0b);
+    addSegmentedArc(ingressGrp, 'ingress', 3.16, 3.38, 3.05, 2.55, 0.14, 0.06, -0.05, 0.85, 0xfbbf24);
+    addSegmentedArc(ingressGrp, 'ingress', 3.42, 3.48, 0.8, 1.9, -0.1, 0.15, 0.14, 0.65, 0xfde68a);
+    addSegmentedArc(ingressGrp, 'ingress', 3.42, 3.48, 3.9, 1.85, -0.1, 0.15, -0.14, 0.65, 0xfde68a);
+    addCalibratedCircle(ingressGrp, 'ingress', 3.55, 180, 0.08, -0.08, 0, 0.55, 0xfbbf24);
+    addCalibratedCircle(ingressGrp, 'ingress', 3.05, 120, 0.14, 0.06, 0.08, 0.68, 0xf59e0b);
+    root.add(ingressGrp);
+    rotators.ingress = ingressGrp;
+
+    // --- SECTOR 02 ('flow'): Counter-Rotating Gyroscopic Rings & Inner Braces ---
+    const flowGrp = new THREE.Group();
+    addSegmentedArc(flowGrp, 'flow', 2.66, 2.86, 0.0, 2.1, -0.26, 0.32, 0.16, 0.82, 0xd97706);
+    addSegmentedArc(flowGrp, 'flow', 2.66, 2.86, 2.6, 2.9, -0.26, 0.32, -0.16, 0.78, 0xf59e0b);
+    addSegmentedArc(flowGrp, 'flow', 2.38, 2.46, 0.5, 4.8, 0.36, -0.24, 0.0, 0.58, 0xfbbf24);
+    addCalibratedCircle(flowGrp, 'flow', 2.94, 144, -0.22, 0.25, 0, 0.52, 0xfde68a);
+    root.add(flowGrp);
+    rotators.flow = flowGrp;
+
+    // --- SECTOR 03 ('neural'): Intricate Curved Multi-Branch Neural Vascular Web inside Orb ---
+    const neuralGrp = new THREE.Group();
+    const rand = makeRng(4207);
+    const branchPositions = [];
+    const numTrunks = 58;
+    for (let t = 0; t < numTrunks; t += 1) {
+      const baseTheta = (t / numTrunks) * Math.PI * 2 + rand() * 0.12;
+      const basePhi = (rand() - 0.5) * 1.15;
+      const rStart = 0.72 + rand() * 0.25;
+      const rEnd = 2.65 + rand() * 0.42;
+
+      const pts = [];
+      const steps = 6;
+      for (let s = 0; s <= steps; s += 1) {
+        const u = s / steps;
+        const r = rStart + (rEnd - rStart) * u;
+        const swirl = u * (0.45 + rand() * 0.35) * (t % 2 === 0 ? 1 : -1);
+        const theta = baseTheta + swirl + (rand() - 0.5) * 0.22 * u;
+        const phi = basePhi + (rand() - 0.5) * 0.38 * u;
+        pts.push(
+          new THREE.Vector3(
+            Math.cos(theta) * Math.cos(phi) * r,
+            Math.sin(theta) * Math.cos(phi) * r,
+            Math.sin(phi) * r * 0.68
+          )
+        );
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const sampled = curve.getPoints(28);
+      for (let i = 0; i < sampled.length - 1; i += 1) {
+        branchPositions.push(
+          sampled[i].x, sampled[i].y, sampled[i].z,
+          sampled[i + 1].x, sampled[i + 1].y, sampled[i + 1].z
+        );
       }
 
-      rootGroup.add(grp);
-      ringRotators[sectorId] = grp;
-      return grp;
+      // Fork 2 secondary capillary tendrils off each main branch for organic depth
+      for (let b = 0; b < 2; b += 1) {
+        const forkIdx = 10 + Math.floor(rand() * 12);
+        const anchor = sampled[forkIdx];
+        const forkPts = [anchor.clone()];
+        let dir = anchor.clone().normalize();
+        for (let k = 1; k <= 4; k += 1) {
+          dir = dir
+            .clone()
+            .add(
+              new THREE.Vector3(
+                (rand() - 0.5) * 0.65,
+                (rand() - 0.5) * 0.65,
+                (rand() - 0.5) * 0.45
+              )
+            )
+            .normalize();
+          const stepLen = 0.24 * k;
+          forkPts.push(anchor.clone().add(dir.clone().multiplyScalar(stepLen)));
+        }
+        const subCurve = new THREE.CatmullRomCurve3(forkPts);
+        const subSampled = subCurve.getPoints(14);
+        for (let i = 0; i < subSampled.length - 1; i += 1) {
+          branchPositions.push(
+            subSampled[i].x, subSampled[i].y, subSampled[i].z,
+            subSampled[i + 1].x, subSampled[i + 1].y, subSampled[i + 1].z
+          );
+        }
+      }
     }
-
-    // 4 Concentric Gyroscopic Rings matching uploaded hologram architecture
-    buildGyroRing('ingress', 2.85, 0.028, Math.PI * 0.42, 0.15, 0.2, 16);
-    buildGyroRing('flow', 2.38, 0.022, -Math.PI * 0.32, 0.45, -0.35, 14);
-    buildGyroRing('app_layer', 1.92, 0.02, Math.PI * 0.12, -0.6, Math.PI * 0.4, 12);
-    buildGyroRing('firewall', 1.56, 0.024, Math.PI * 0.48, 0.0, 0.0, 10);
-
-    // Central Geodesic Neural Core Sphere (Sector 3: 'neural')
-    const neuralGrp = new THREE.Group();
-    const coreIcoGeo = regGeo(new THREE.IcosahedronGeometry(1.12, 2));
-    const coreWireGeo = regGeo(new THREE.WireframeGeometry(coreIcoGeo));
-    const coreWireMat = regMat(
+    const branchGeo = regGeo(new THREE.BufferGeometry());
+    branchGeo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(branchPositions, 3)
+    );
+    const branchMat = regMat(
       new THREE.LineBasicMaterial({
-        color: 0x38bdf8,
+        color: 0xea580c,
         transparent: true,
         opacity: 0.72,
-      })
-    );
-    neuralGrp.add(new THREE.LineSegments(coreWireGeo, coreWireMat));
-    sectorMeshes.neural.push({ mat: coreWireMat, isEdge: true });
-
-    const innerSphereGeo = regGeo(new THREE.IcosahedronGeometry(0.68, 1));
-    const innerSphereMat = regMat(
-      new THREE.MeshStandardMaterial({
-        color: 0x0ea5e9,
-        emissive: 0x22d3ee,
-        emissiveIntensity: 1.0,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.85,
-      })
-    );
-    neuralGrp.add(new THREE.Mesh(innerSphereGeo, innerSphereMat));
-    sectorMeshes.neural.push({ mat: innerSphereMat, isEdge: false });
-
-    // Hexagonal neural shield facets floating on core surface
-    const coreHexGeo = regGeo(new THREE.CircleGeometry(0.16, 6));
-    const coreHexEdge = regGeo(new THREE.EdgesGeometry(coreHexGeo));
-    const phi = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < 18; i += 1) {
-      const y = 1 - (i / 17) * 2;
-      const rAtY = Math.sqrt(Math.max(0, 1 - y * y));
-      const theta = phi * i;
-      const pos = new THREE.Vector3(
-        Math.cos(theta) * rAtY * 1.15,
-        y * 1.15,
-        Math.sin(theta) * rAtY * 1.15
-      );
-      const fillMat = regMat(
-        new THREE.MeshBasicMaterial({
-          color: 0x22d3ee,
-          transparent: true,
-          opacity: 0.22,
-          side: THREE.DoubleSide,
-        })
-      );
-      const plate = new THREE.Mesh(coreHexGeo, fillMat);
-      plate.position.copy(pos);
-      plate.lookAt(0, 0, 0);
-
-      const lineMat = regMat(
-        new THREE.LineBasicMaterial({
-          color: 0xa5f3fc,
-          transparent: true,
-          opacity: 0.9,
-        })
-      );
-      plate.add(new THREE.LineSegments(coreHexEdge, lineMat));
-      neuralGrp.add(plate);
-      sectorMeshes.neural.push({ mat: fillMat, isHexFill: true });
-      sectorMeshes.neural.push({ mat: lineMat, isEdge: true });
-    }
-    rootGroup.add(neuralGrp);
-    ringRotators.neural = neuralGrp;
-
-    // 900 Orbital Data Stream Particles (resembling binary/packet torus cloud)
-    const pCount = 900;
-    const pPos = new Float32Array(pCount * 3);
-    const pColors = new Float32Array(pCount * 3);
-    const pMeta = [];
-    for (let i = 0; i < pCount; i += 1) {
-      const band = i % 3;
-      const rad = band === 0 ? 2.85 + (Math.random() - 0.5) * 0.45 : band === 1 ? 2.25 + (Math.random() - 0.5) * 0.4 : 1.55 + (Math.random() - 0.5) * 0.3;
-      const angle = Math.random() * Math.PI * 2;
-      const tilt = (band - 1) * 0.65 + (Math.random() - 0.5) * 0.16;
-      const speed = (0.18 + Math.random() * 0.35) * (band % 2 === 0 ? 1 : -1);
-      pMeta.push({ rad, angle, tilt, speed });
-      pPos[i * 3] = Math.cos(angle) * rad;
-      pPos[i * 3 + 1] = Math.sin(angle) * rad * Math.sin(tilt);
-      pPos[i * 3 + 2] = Math.sin(angle) * rad * Math.cos(tilt);
-      pColors[i * 3] = 0.13;
-      pColors[i * 3 + 1] = 0.83;
-      pColors[i * 3 + 2] = 0.93;
-    }
-    const pGeo = regGeo(new THREE.BufferGeometry());
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    pGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
-    const pMat = regMat(
-      new THREE.PointsMaterial({
-        size: 0.045,
-        vertexColors: true,
-        transparent: true,
-        opacity: 0.88,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
     );
-    const particleCloud = new THREE.Points(pGeo, pMat);
-    rootGroup.add(particleCloud);
+    neuralGrp.add(new THREE.LineSegments(branchGeo, branchMat));
+    sectorBuckets.neural.push({ mat: branchMat, baseOpacity: 0.72 });
+
+    // Fine bright copper/gold inner dendritic filament layer
+    const innerWireGeo = regGeo(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(1.18, 2)));
+    const innerWireMat = regMat(
+      new THREE.LineBasicMaterial({
+        color: 0xfdba74,
+        transparent: true,
+        opacity: 0.32,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    neuralGrp.add(new THREE.LineSegments(innerWireGeo, innerWireMat));
+    sectorBuckets.neural.push({ mat: innerWireMat, baseOpacity: 0.32 });
+    root.add(neuralGrp);
+    rotators.neural = neuralGrp;
+
+    // --- SECTOR 04 ('app_layer'): Inclined Spatial Calibration Arcs & Ice-Cyan Filaments ---
+    const appGrp = new THREE.Group();
+    addCalibratedCircle(appGrp, 'app_layer', 3.72, 72, 0.58, -0.45, 0, 0.36, 0x38bdf8);
+    addSegmentedArc(appGrp, 'app_layer', 1.88, 1.96, 0.3, 2.2, 0.42, 0.55, 0.22, 0.72, 0x38bdf8);
+    addSegmentedArc(appGrp, 'app_layer', 1.88, 1.96, 3.4, 2.2, 0.42, 0.55, -0.22, 0.72, 0x67e8f9);
+    // Cross-axis sighting lines matching reference reticles
+    const axisPts = [];
+    for (let i = 0; i < 8; i += 1) {
+      const a = (i / 8) * Math.PI * 2;
+      axisPts.push(
+        Math.cos(a) * 1.15, Math.sin(a) * 1.15, 0,
+        Math.cos(a) * 3.85, Math.sin(a) * 3.85, 0
+      );
+    }
+    const axisGeo = regGeo(new THREE.BufferGeometry());
+    axisGeo.setAttribute('position', new THREE.Float32BufferAttribute(axisPts, 3));
+    const axisMat = regMat(
+      new THREE.LineBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.25,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    appGrp.add(new THREE.LineSegments(axisGeo, axisMat));
+    sectorBuckets.app_layer.push({ mat: axisMat, baseOpacity: 0.25 });
+    root.add(appGrp);
+    rotators.app_layer = appGrp;
+
+    // --- SECTOR 05 ('firewall'): Central Iris Aperture Nucleus ---
+    const fwGrp = new THREE.Group();
+    addSegmentedArc(fwGrp, 'firewall', 0.62, 0.74, 0.0, 5.2, 0, 0, 0.08, 0.95, 0xfbbf24);
+    addSegmentedArc(fwGrp, 'firewall', 0.82, 0.90, 1.1, 4.4, 0.2, -0.2, -0.06, 0.82, 0xfde68a);
+    addCalibratedCircle(fwGrp, 'firewall', 1.02, 60, -0.1, 0.15, 0, 0.78, 0xfef08a);
+    const nucGeo = regGeo(new THREE.TorusGeometry(0.46, 0.018, 12, 96));
+    const nucMat = regMat(
+      new THREE.MeshBasicMaterial({
+        color: 0xfde68a,
+        transparent: true,
+        opacity: 0.95,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    fwGrp.add(new THREE.Mesh(nucGeo, nucMat));
+    sectorBuckets.firewall.push({ mat: nucMat, baseOpacity: 0.95 });
+    root.add(fwGrp);
+    rotators.firewall = fwGrp;
+
+    // --- 3,200 Soft Luminous Orbital Micro-Particles (No ugly square hardware points!) ---
+    const pCount = 3200;
+    const pPos = new Float32Array(pCount * 3);
+    const pCol = new Float32Array(pCount * 3);
+    const pMeta = [];
+    for (let i = 0; i < pCount; i += 1) {
+      const tier = i % 3;
+      const rad =
+        tier === 0
+          ? 3.15 + (rand() - 0.5) * 0.42
+          : tier === 1
+            ? 2.25 + (rand() - 0.5) * 0.85
+            : 0.85 + rand() * 1.15;
+      const angle = rand() * Math.PI * 2;
+      const phi = (rand() - 0.5) * (tier === 0 ? 0.22 : 1.05);
+      const spd = (0.08 + rand() * 0.24) * (i % 2 === 0 ? 1 : -1);
+      pMeta.push({ rad, angle, phi, spd, sectorIdx: i % 5 });
+      pPos[i * 3] = Math.cos(angle) * Math.cos(phi) * rad;
+      pPos[i * 3 + 1] = Math.sin(angle) * Math.cos(phi) * rad;
+      pPos[i * 3 + 2] = Math.sin(phi) * rad * 0.65;
+    }
+    const pGeo = regGeo(new THREE.BufferGeometry());
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    pGeo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+    const pMat = regMat(
+      new THREE.PointsMaterial({
+        size: 0.085,
+        map: spriteTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    const cloud = new THREE.Points(pGeo, pMat);
+    root.add(cloud);
 
     const clock = new THREE.Clock();
-    const tmpColor = new THREE.Color();
-    const tmpEdge = new THREE.Color();
+    const tmpC = new THREE.Color();
     let rafId = 0;
 
     const animate = () => {
@@ -602,80 +774,62 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
       const elapsed = clock.getElapsedTime();
       const dmgMap = damageRef.current;
 
-      // Update each sector ring & core material dynamically based on damage (0->100)
-      let maxDamage = 0;
       for (const sec of SECTORS) {
         const dmg = dmgMap[sec.id] || 0;
-        if (dmg > maxDamage) maxDamage = dmg;
-        const vis = sectorVisualForDamage(dmg);
-        const flashBoost = dmg > 0 && dmg < 100 ? 0.18 * Math.sin(elapsed * 8.0) : 0;
+        const vis = sectorVisualForDamage(dmg, sec);
+        const pulse = dmg > 0 && dmg < 100 ? 0.14 * Math.sin(elapsed * 9.0) : 0;
 
-        tmpColor.set(vis.hex);
-        tmpEdge.set(vis.edgeHex);
-
-        for (const item of sectorMeshes[sec.id]) {
-          const mat = item.mat;
-          if (item.isEdge) {
-            mat.color.copy(tmpEdge);
-            mat.opacity = dmg >= 100 ? 0.28 : Math.min(1, vis.opacity);
-          } else if (item.isHexFill) {
-            mat.color.copy(tmpColor);
-            mat.opacity = dmg >= 100 ? 0.45 : dmg > 0 ? 0.36 : 0.22;
-          } else {
-            mat.color.copy(tmpColor);
-            if (mat.emissive) {
-              mat.emissive.copy(tmpColor);
-              mat.emissiveIntensity = Math.max(0, vis.emissiveIntensity + flashBoost);
-            }
-            mat.opacity = vis.opacity;
-          }
+        tmpC.set(vis.hex);
+        for (const entry of sectorBuckets[sec.id]) {
+          entry.mat.color.copy(tmpC);
+          entry.mat.opacity =
+            dmg >= 100
+              ? 0.16
+              : Math.min(1, entry.baseOpacity * (0.92 + pulse));
         }
 
-        // Rotate rings smoothly when healthy/alerting, stall when destroyed
-        const grp = ringRotators[sec.id];
-        if (grp) {
-          const speedMult = vis.rotMult;
-          if (sec.id === 'ingress') grp.rotation.z += dt * 0.22 * speedMult;
-          if (sec.id === 'flow') grp.rotation.z -= dt * 0.28 * speedMult;
-          if (sec.id === 'app_layer') grp.rotation.x += dt * 0.20 * speedMult;
-          if (sec.id === 'firewall') grp.rotation.z += dt * 0.34 * speedMult;
+        const g = rotators[sec.id];
+        if (g) {
+          const m = vis.rotMult;
+          if (sec.id === 'ingress') g.rotation.z += dt * 0.11 * m;
+          if (sec.id === 'flow') g.rotation.z -= dt * 0.17 * m;
           if (sec.id === 'neural') {
-            grp.rotation.y += dt * 0.30 * speedMult;
-            grp.rotation.x += dt * 0.10 * speedMult;
+            g.rotation.z += dt * 0.08 * m;
+            g.rotation.y += dt * 0.06 * m;
           }
+          if (sec.id === 'app_layer') {
+            g.rotation.x += dt * 0.09 * m;
+            g.rotation.z -= dt * 0.07 * m;
+          }
+          if (sec.id === 'firewall') g.rotation.z += dt * 0.28 * m;
         }
       }
 
-      // Dynamic particle ring flow + alert tinting
+      // Animate orbital glow particles & tint by sector damage
       const posAttr = pGeo.getAttribute('position');
       const colAttr = pGeo.getAttribute('color');
-      const totalDmg =
-        (dmgMap.ingress + dmgMap.flow + dmgMap.neural + dmgMap.app_layer + dmgMap.firewall) /
-        500;
       for (let i = 0; i < pCount; i += 1) {
         const m = pMeta[i];
-        m.angle += dt * m.speed * (1 + totalDmg * 1.4);
+        const sec = SECTORS[m.sectorIdx];
+        const dmg = dmgMap[sec.id] || 0;
+        const vis = sectorVisualForDamage(dmg, sec);
+        m.angle += dt * m.spd * (dmg >= 100 ? 0.05 : 1.0 + (dmg / 100) * 1.4);
+
         posAttr.setXYZ(
           i,
-          Math.cos(m.angle) * m.rad,
-          Math.sin(m.angle) * m.rad * Math.sin(m.tilt),
-          Math.sin(m.angle) * m.rad * Math.cos(m.tilt)
+          Math.cos(m.angle) * Math.cos(m.phi) * m.rad,
+          Math.sin(m.angle) * Math.cos(m.phi) * m.rad,
+          Math.sin(m.phi) * m.rad * 0.65
         );
-        // Tint corresponding ring particles red/dark/black if damaged
-        const sectorKey = i % 5 === 0 ? 'ingress' : i % 5 === 1 ? 'flow' : i % 5 === 2 ? 'neural' : i % 5 === 3 ? 'app_layer' : 'firewall';
-        const v = sectorVisualForDamage(dmgMap[sectorKey] || 0);
-        tmpColor.set(v.hex);
-        colAttr.setXYZ(i, tmpColor.r, tmpColor.g, tmpColor.b);
+        tmpC.set(dmg >= 100 ? '#18181B' : vis.hex);
+        const dim = dmg >= 100 ? 0.18 : 1.0;
+        colAttr.setXYZ(i, tmpC.r * dim, tmpC.g * dim, tmpC.b * dim);
       }
       posAttr.needsUpdate = true;
       colAttr.needsUpdate = true;
 
-      // Consume active attack shockwave pulses
       if (pulseQueueRef.current.length > 0) {
         pulseQueueRef.current.splice(0, 4);
-        rimLight.intensity = 5.5;
-      } else {
-        rimLight.intensity += (Math.max(1.2, (maxDamage / 100) * 3.8) - rimLight.intensity) * 0.08;
       }
 
       controls.update();
@@ -687,10 +841,10 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
     };
     animate();
 
-    const resizeObserver = new ResizeObserver(() => {
-      if (!container) return;
-      const w = Math.max(280, container.clientWidth || 560);
-      const h = Math.max(360, container.clientHeight || 440);
+    const ro = new ResizeObserver(() => {
+      if (!host) return;
+      const w = Math.max(320, host.clientWidth || 960);
+      const h = Math.max(480, host.clientHeight || 660);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
@@ -698,54 +852,53 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
       if (composer) composer.setSize(w, h);
       if (bloomPass) bloomPass.setSize(w, h);
     });
-    resizeObserver.observe(container);
+    ro.observe(host);
 
     return () => {
       cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
+      ro.disconnect();
+      controls.removeEventListener('change', onOrbitChange);
       controls.dispose();
       for (const g of disposableGeos) g.dispose();
       for (const m of disposableMats) m.dispose();
+      for (const t of disposableTexs) t.dispose();
       if (composer && composer.dispose) composer.dispose();
       renderer.dispose();
     };
   }, [isActive]);
 
-  const applyAttackBurst = (kind) => {
-    setSectorDamage((prev) => {
+  const applyDemoAction = (kind) => {
+    if (mode !== 'demo') return;
+    setDemoDamage((prev) => {
       const next = { ...prev };
       if (kind === 'syn_flood') {
         next.ingress = Math.min(100, next.ingress + 28);
         next.flow = Math.min(100, next.flow + 16);
-        pulseQueueRef.current.push({ sector: 'ingress', intensity: 1 });
       } else if (kind === 'sqli') {
         next.app_layer = Math.min(100, next.app_layer + 32);
-        next.firewall = Math.min(100, next.firewall + 15);
-        pulseQueueRef.current.push({ sector: 'app_layer', intensity: 1 });
+        next.firewall = Math.min(100, next.firewall + 14);
       } else if (kind === 'zeroday') {
         next.neural = Math.min(100, next.neural + 30);
         next.firewall = Math.min(100, next.firewall + 12);
-        pulseQueueRef.current.push({ sector: 'neural', intensity: 1 });
       } else if (kind === 'escalate') {
         next[selectedSector] = Math.min(100, (next[selectedSector] || 0) + 35);
       } else if (kind === 'destroy') {
         next[selectedSector] = 100;
       } else if (kind === 'restore') {
-        return createInitialSectorDamage();
+        return createEmptyDamage();
       }
       return next;
     });
   };
 
   const overallIntegrity = useMemo(() => {
-    const totalDmg = Object.values(sectorDamage).reduce((a, b) => a + b, 0);
-    return Math.max(0, Math.round(100 - totalDmg / SECTORS.length));
-  }, [sectorDamage]);
+    const sum = Object.values(activeDamage).reduce((a, b) => a + b, 0);
+    return Math.max(0, Math.round(100 - sum / SECTORS.length));
+  }, [activeDamage]);
 
-  const activeSectorSpec =
-    SECTORS.find((s) => s.id === selectedSector) || SECTORS[2];
-  const activeSectorDmg = sectorDamage[activeSectorSpec.id] || 0;
-  const activeSectorVis = sectorVisualForDamage(activeSectorDmg);
+  const activeSpec = SECTORS.find((s) => s.id === selectedSector) || SECTORS[2];
+  const activeDmg = activeDamage[activeSpec.id] || 0;
+  const activeVis = sectorVisualForDamage(activeDmg, activeSpec);
 
   const pps = hostProfile?.live_counters?.packets_per_sec ?? liveStats?.packets_per_sec ?? 0;
   const bps = hostProfile?.live_counters?.bytes_per_sec ?? liveStats?.bytes_per_sec ?? 0;
@@ -758,19 +911,30 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
 
   return (
     <div
-      style={{
-        backgroundColor: 'rgba(6, 9, 17, 0.94)',
-        backdropFilter: 'blur(16px)',
-        border: '1px solid rgba(148, 163, 184, 0.28)',
-        borderTopColor: 'rgba(255, 255, 255, 0.16)',
-        borderRadius: 18,
-        padding: 18,
-        fontFamily: MONO_FONT,
-        color: '#F8FAFC',
-        boxShadow: '0 24px 60px rgba(0, 0, 0, 0.72)',
-      }}
+      ref={outerWrapRef}
+      style={
+        isFullscreen
+          ? {
+              position: 'fixed',
+              inset: 0,
+              zIndex: 9998,
+              backgroundColor: '#000103',
+              display: 'flex',
+              flexDirection: 'column',
+              fontFamily: MONO_FONT,
+              color: '#F8FAFC',
+            }
+          : {
+              backgroundColor: '#070A10',
+              border: '1px solid #1E293B',
+              borderRadius: 16,
+              overflow: 'hidden',
+              fontFamily: MONO_FONT,
+              color: '#F8FAFC',
+            }
+      }
     >
-      {/* Top User Host Identity & Live NIDS Telemetry Banner */}
+      {/* Top Control Header with Strict LIVE vs DEMO Mode Switcher */}
       <div
         style={{
           display: 'flex',
@@ -778,225 +942,283 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: 12,
-          paddingBottom: 14,
+          padding: '12px 16px',
+          backgroundColor: '#090D14',
           borderBottom: '1px solid #1E293B',
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
             <span
               style={{
-                width: 9,
-                height: 9,
-                borderRadius: 99,
-                backgroundColor:
-                  overallIntegrity === 0
-                    ? '#09090B'
-                    : overallIntegrity < 70
-                      ? '#EF4444'
-                      : '#22D3EE',
-                border: '1px solid #67E8F9',
-                boxShadow:
-                  overallIntegrity < 70 ? '0 0 12px #EF4444' : '0 0 12px #22D3EE',
+                fontSize: 13,
+                fontWeight: 900,
+                letterSpacing: '0.06em',
+                color: '#F8FAFC',
               }}
-            />
-            <span style={{ fontSize: 15, fontWeight: 900, letterSpacing: '0.06em' }}>
-              3D HOLOGRAPHIC HOST DEFENSE TOPOLOGY
+            >
+              3D HOLOGRAPHIC HOST ARCHITECTURE
+            </span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 800,
+                padding: '2px 8px',
+                borderRadius: 6,
+                backgroundColor:
+                  mode === 'live'
+                    ? 'rgba(16, 185, 129, 0.16)'
+                    : 'rgba(245, 158, 11, 0.18)',
+                border: `1px solid ${mode === 'live' ? '#059669' : '#D97706'}`,
+                color: mode === 'live' ? '#6EE7B7' : '#FCD34D',
+              }}
+            >
+              {mode === 'live'
+                ? 'REAL LIVE HOST TELEMETRY'
+                : 'DEMO SANDBOX ACTIVE (ISOLATED)'}
             </span>
           </div>
-          <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 4 }}>
-            HOST: <strong style={{ color: '#67E8F9' }}>{hostProfile?.hostname || 'Local Station'}</strong> · OS:{' '}
-            {hostProfile ? `${hostProfile.os_name} ${hostProfile.os_release} (${hostProfile.architecture})` : clientSpecs.platform}{' '}
-            · IP: <strong style={{ color: '#F8FAFC' }}>{hostProfile?.local_ip || '127.0.0.1'}</strong> · NIC:{' '}
-            <strong style={{ color: '#6EE7B7' }}>{hostProfile?.capture_interface || 'auto'}</strong>
+          <div style={{ fontSize: 11.5, color: '#CBD5E1', marginTop: 3 }}>
+            HOST: <strong style={{ color: '#FDE68A' }}>{hostProfile?.hostname || 'Local Machine'}</strong> ·{' '}
+            {hostProfile ? `${hostProfile.os_name} ${hostProfile.os_release} ${hostProfile.architecture}` : clientSpecs.platform}{' '}
+            · IP: {hostProfile?.local_ip || '127.0.0.1'} · NIC: {hostProfile?.capture_interface || 'auto'}
           </div>
         </div>
 
+        {/* Strict Separation Toggle + Fullscreen Trigger */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span
+          <div
             style={{
-              fontSize: 12,
-              fontWeight: 800,
-              padding: '5px 12px',
-              borderRadius: 999,
-              border: `1px solid ${overallIntegrity >= 80 ? 'rgba(34,211,238,0.55)' : 'rgba(239,68,68,0.7)'}`,
-              backgroundColor: overallIntegrity >= 80 ? 'rgba(6,182,212,0.16)' : 'rgba(239,68,68,0.2)',
-              color: overallIntegrity >= 80 ? '#67E8F9' : '#FCA5A5',
+              display: 'flex',
+              padding: 3,
+              borderRadius: 8,
+              backgroundColor: '#04060A',
+              border: '1px solid #1E293B',
             }}
           >
-            SYSTEM INTEGRITY: {overallIntegrity}%
-          </span>
-          <span
+            <button
+              type="button"
+              onClick={() => setMode('live')}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: 'none',
+                cursor: 'pointer',
+                fontFamily: MONO_FONT,
+                fontSize: 11.5,
+                fontWeight: 800,
+                backgroundColor: mode === 'live' ? 'rgba(16, 185, 129, 0.22)' : 'transparent',
+                color: mode === 'live' ? '#6EE7B7' : '#94A3B8',
+              }}
+            >
+              Real Live Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('demo')}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 6,
+                border: 'none',
+                cursor: 'pointer',
+                fontFamily: MONO_FONT,
+                fontSize: 11.5,
+                fontWeight: 800,
+                backgroundColor: mode === 'demo' ? 'rgba(245, 158, 11, 0.24)' : 'transparent',
+                color: mode === 'demo' ? '#FCD34D' : '#94A3B8',
+              }}
+            >
+              Demo Sandbox
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => (isFullscreen ? exitFullscreen() : enterFullscreen('button'))}
             style={{
+              padding: '7px 12px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              fontFamily: MONO_FONT,
               fontSize: 11.5,
-              fontWeight: 700,
-              padding: '5px 10px',
-              borderRadius: 999,
+              fontWeight: 800,
+              backgroundColor: '#0F1623',
               border: '1px solid #334155',
-              backgroundColor: '#070B14',
-              color: wsConnected ? '#6EE7B7' : '#CBD5E1',
+              color: '#67E8F9',
             }}
           >
-            {wsConnected ? 'LIVE WS SENSOR' : 'HOST POLLING ACTIVE'}
-          </span>
+            {isFullscreen ? 'Exit Fullscreen (Esc)' : 'Expand Fullscreen'}
+          </button>
         </div>
       </div>
 
-      {/* Main Split: 3D Interactive Three.js Sphere (Left) + Real NIDS Stats & Sector Controls (Right) */}
+      {/* Massive Edge-to-Edge 3D WebGL Canvas Viewport */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-          gap: 16,
-          marginTop: 16,
-          alignItems: 'stretch',
+          position: 'relative',
+          width: '100%',
+          flex: isFullscreen ? 1 : undefined,
+          height: isFullscreen ? 'auto' : 'clamp(560px, 72vh, 760px)',
+          backgroundColor: '#000103',
         }}
       >
-        {/* Left: True Three.js 3D WebGL Hologram Canvas */}
+        <div
+          ref={canvasHostRef}
+          style={{
+            width: '100%',
+            height: '100%',
+            cursor: 'grab',
+          }}
+          aria-label="Massive interactive 3D holographic core of user host architecture"
+        />
+
+        {/* Minimal Floating Corner HUDs leaving 90%+ clear canvas */}
         <div
           style={{
-            position: 'relative',
-            minHeight: 430,
-            borderRadius: 14,
-            border: '1px solid #334155',
-            backgroundColor: '#020306',
-            overflow: 'hidden',
+            position: 'absolute',
+            top: 14,
+            left: 14,
+            pointerEvents: 'none',
+            backgroundColor: 'rgba(5, 8, 14, 0.80)',
+            border: '1px solid #1E293B',
+            borderRadius: 10,
+            padding: '8px 12px',
+            fontSize: 11,
+            color: '#E2E8F0',
           }}
         >
-          <div
-            ref={containerRef}
-            style={{ width: '100%', height: 430, cursor: 'grab' }}
-            aria-label="Interactive 3D holographic network intrusion core of the user host"
-          />
-
-          {/* Corner Live Host Hardware & Damage Legend Overlay */}
-          <div
-            style={{
-              position: 'absolute',
-              top: 12,
-              left: 12,
-              pointerEvents: 'none',
-              backgroundColor: 'rgba(4, 7, 14, 0.84)',
-              border: '1px solid #334155',
-              borderRadius: 10,
-              padding: '8px 10px',
-              fontSize: 11,
-              color: '#E2E8F0',
-            }}
-          >
-            <div style={{ fontWeight: 800, color: '#67E8F9', marginBottom: 3 }}>
-              DRAG ORBIT · SCROLL ZOOM
-            </div>
-            <div>
-              CPU: {hostProfile?.cpu_cores ?? clientSpecs.cores} cores · GPU: {clientSpecs.gpu}
-            </div>
+          <div style={{ fontWeight: 800, color: '#FCD34D' }}>
+            {isFullscreen
+              ? `FULLSCREEN (${fullscreenSource === 'zoom' ? 'ZOOM TRIGGERED' : 'MANUAL'}) · SCROLL OUT OR ESC`
+              : 'DRAG TO ORBIT · ZOOM IN FOR FULLSCREEN'}
           </div>
-
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 12,
-              left: 12,
-              right: 12,
-              pointerEvents: 'none',
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: 8,
-              justifyContent: 'space-between',
-              backgroundColor: 'rgba(4, 7, 14, 0.86)',
-              border: '1px solid #334155',
-              borderRadius: 10,
-              padding: '7px 10px',
-              fontSize: 11,
-            }}
-          >
-            <span style={{ color: '#67E8F9' }}>■ Cyan = Nominal</span>
-            <span style={{ color: '#EF4444' }}>■ Red = Under Attack</span>
-            <span style={{ color: '#991B1B', fontWeight: 800 }}>■ Dark Red = High Damage</span>
-            <span style={{ color: '#A1A1AA' }}>■ Black = Destroyed</span>
+          <div style={{ color: '#CBD5E1', marginTop: 2 }}>
+            Cores: {hostProfile?.cpu_cores ?? clientSpecs.cores} · GPU: {clientSpecs.gpu}
           </div>
         </div>
 
-        {/* Right: Sector Damage Status + Real Enterprise NIDS Telemetry Matrix */}
         <div
           style={{
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            gap: 12,
+            position: 'absolute',
+            top: 14,
+            right: 14,
+            pointerEvents: 'none',
+            backgroundColor: 'rgba(5, 8, 14, 0.80)',
+            border: `1px solid ${overallIntegrity >= 80 ? '#0891B2' : '#DC2626'}`,
+            borderRadius: 10,
+            padding: '8px 12px',
+            textAlign: 'right',
+            fontSize: 11.5,
           }}
         >
-          {/* Real NIDS Telemetry Counters */}
+          <div style={{ color: '#94A3B8', fontSize: 10, fontWeight: 700 }}>
+            {mode === 'demo' ? 'DEMO INTEGRITY' : 'HOST INTEGRITY'}
+          </div>
+          <div
+            style={{
+              fontSize: 20,
+              fontWeight: 900,
+              color:
+                overallIntegrity === 0
+                  ? '#A1A1AA'
+                  : overallIntegrity < 80
+                    ? '#FCA5A5'
+                    : '#FCD34D',
+            }}
+          >
+            {overallIntegrity}%
+          </div>
+          <div style={{ fontSize: 10.5, color: wsConnected ? '#6EE7B7' : '#CBD5E1' }}>
+            {mbps} Mbps · {Math.round(pps)} pkt/s
+          </div>
+        </div>
+
+        <div
+          style={{
+            position: 'absolute',
+            bottom: 14,
+            left: 14,
+            right: 14,
+            pointerEvents: 'none',
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 12,
+            justifyContent: 'center',
+            backgroundColor: 'rgba(5, 8, 14, 0.82)',
+            border: '1px solid #1E293B',
+            borderRadius: 10,
+            padding: '6px 12px',
+            fontSize: 11,
+          }}
+        >
+          <span style={{ color: '#FCD34D' }}>■ Gold/Cyan = Nominal</span>
+          <span style={{ color: '#FF2A2A', fontWeight: 700 }}>■ Bright Red = Attack Hit</span>
+          <span style={{ color: '#991B1B', fontWeight: 800 }}>■ Dark Red = Heavy Damage</span>
+          <span style={{ color: '#A1A1AA' }}>■ Pitch Black = Sector Destroyed</span>
+        </div>
+      </div>
+
+      {/* Bottom Dock: Live NIDS Hardware Counters + Sector Health + Mode-Gated Demo Controls */}
+      {!isFullscreen ? (
+        <div
+          style={{
+            padding: 16,
+            backgroundColor: '#090D14',
+            borderTop: '1px solid #1E293B',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 14,
+          }}
+        >
+          {/* Real NIDS Metrics Row */}
           <div
             style={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-              gap: 8,
+              gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+              gap: 10,
             }}
           >
             {[
-              { label: 'LINE RATE', value: `${mbps} Mbps`, sub: `${Math.round(pps)} pkt/s`, color: '#67E8F9' },
-              { label: 'SCAPY QUEUE', value: `${qLen}/${qMax}`, sub: `${((qLen / qMax) * 100).toFixed(1)}% fill`, color: '#6EE7B7' },
-              { label: '10S FLOW TABLE', value: `${flowLen}/${flowMax}`, sub: `${hostProfile?.live_counters?.active_flows ?? 0} active`, color: '#38BDF8' },
-              { label: 'DEDUP CACHE', value: `${dedupLen}/2048`, sub: '2.5s cooldown', color: '#FCD34D' },
-              { label: 'RULE EVENTS', value: `${hostProfile?.live_counters?.rule_tracked_events ?? 0}`, sub: 'SYN/Scan/ICMP', color: '#FCA5A5' },
-              { label: 'CNN+RF CORE', value: metrics ? `${(metrics.cnn_accuracy * 100).toFixed(1)}%` : 'ARMED', sub: `${metrics?.feature_count ?? 45}-dim tensor`, color: '#D8B4FE' },
-            ].map((stat) => (
+              { label: 'INGESTION RATE', value: `${Math.round(pps)} pkt/s`, sub: `${mbps} Mbps wire`, color: '#67E8F9' },
+              { label: 'SCAPY RING QUEUE', value: `${qLen} / ${qMax}`, sub: `${((qLen / qMax) * 100).toFixed(1)}% buffered`, color: '#6EE7B7' },
+              { label: '10S FLOW TABLE', value: `${flowLen} / ${flowMax}`, sub: `${hostProfile?.live_counters?.active_flows ?? 0} tracked flows`, color: '#FCD34D' },
+              { label: 'DEDUP COOLDOWN', value: `${dedupLen} / 2048`, sub: '2.5s key cache', color: '#E2E8F0' },
+              { label: 'ML + CNN CORE', value: metrics ? `${(metrics.cnn_accuracy * 100).toFixed(1)}%` : 'READY', sub: `${metrics?.feature_count ?? 45}-dim tensor`, color: '#38BDF8' },
+            ].map((item) => (
               <div
-                key={stat.label}
+                key={item.label}
                 style={{
-                  backgroundColor: '#070B14',
-                  border: '1px solid #334155',
+                  backgroundColor: '#05080E',
+                  border: '1px solid #1E293B',
                   borderRadius: 10,
-                  padding: '8px 10px',
+                  padding: '9px 12px',
                 }}
               >
-                <div style={{ fontSize: 10, fontWeight: 700, color: '#94A3B8' }}>
-                  {stat.label}
+                <div style={{ fontSize: 10.5, fontWeight: 700, color: '#94A3B8' }}>
+                  {item.label}
                 </div>
-                <div style={{ fontSize: 14, fontWeight: 900, color: stat.color, marginTop: 2 }}>
-                  {stat.value}
+                <div style={{ fontSize: 15, fontWeight: 900, color: item.color, marginTop: 2 }}>
+                  {item.value}
                 </div>
-                <div style={{ fontSize: 10.5, color: '#CBD5E1', marginTop: 1 }}>
-                  {stat.sub}
+                <div style={{ fontSize: 11, color: '#CBD5E1', marginTop: 1 }}>
+                  {item.sub}
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Interactive 5 System Sectors Health & Damage Escalation List */}
+          {/* 5 Subsystem Sectors Strip */}
           <div
             style={{
-              backgroundColor: '#070B14',
-              border: '1px solid #334155',
-              borderRadius: 12,
-              padding: 10,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: 8,
             }}
           >
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                fontSize: 11,
-                fontWeight: 800,
-                color: '#CBD5E1',
-                marginBottom: 2,
-              }}
-            >
-              <span>HOST SUBSYSTEM SECTORS (TAP TO TARGET)</span>
-              <span style={{ color: activeSectorVis.textHex }}>
-                {activeSectorSpec.code}: {100 - activeSectorDmg}% HP
-              </span>
-            </div>
-
             {SECTORS.map((sec) => {
-              const dmg = sectorDamage[sec.id] || 0;
-              const vis = sectorVisualForDamage(dmg);
-              const isSelected = selectedSector === sec.id;
+              const dmg = activeDamage[sec.id] || 0;
+              const vis = sectorVisualForDamage(dmg, sec);
+              const isSel = selectedSector === sec.id;
               return (
                 <button
                   key={sec.id}
@@ -1006,183 +1228,123 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
                     textAlign: 'left',
                     cursor: 'pointer',
                     fontFamily: MONO_FONT,
-                    padding: '7px 10px',
-                    borderRadius: 8,
-                    backgroundColor: isSelected ? '#0F172A' : '#0B101D',
-                    border: `1px solid ${isSelected ? '#22D3EE' : vis.borderBadge}`,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 8,
+                    padding: '9px 12px',
+                    borderRadius: 10,
+                    backgroundColor: isSel ? '#111827' : '#05080E',
+                    border: `1px solid ${isSel ? '#38BDF8' : '#1E293B'}`,
+                    borderLeft: `3px solid ${vis.hex}`,
                   }}
                 >
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span
-                        style={{
-                          width: 9,
-                          height: 9,
-                          borderRadius: 2,
-                          backgroundColor: vis.hex,
-                          border: `1px solid ${vis.edgeHex}`,
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
-                        {sec.name}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: 10.5, color: '#94A3B8', marginTop: 2 }}>
-                      {sec.role}
-                    </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: '#94A3B8' }}>
+                      {sec.code}
+                    </span>
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: vis.textHex }}>
+                      {vis.status} · {100 - dmg}%
+                    </span>
                   </div>
-                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                    <div
-                      style={{
-                        fontSize: 10.5,
-                        fontWeight: 800,
-                        color: vis.textHex,
-                      }}
-                    >
-                      {vis.status}
-                    </div>
-                    <div style={{ fontSize: 11, color: '#CBD5E1', fontWeight: 700 }}>
-                      {100 - dmg}% HP
-                    </div>
+                  <div style={{ fontSize: 12.5, fontWeight: 800, color: '#F8FAFC', marginTop: 4 }}>
+                    {sec.name}
+                  </div>
+                  <div style={{ fontSize: 10.5, color: '#CBD5E1', marginTop: 2 }}>
+                    {sec.role}
                   </div>
                 </button>
               );
             })}
           </div>
 
-          {/* Architecture Stress / Attack Damage & Repair Controls */}
-          <div
-            style={{
-              backgroundColor: '#070B14',
-              border: '1px solid #334155',
-              borderRadius: 12,
-              padding: 10,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-            }}
-          >
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#CBD5E1' }}>
-              LIVE ATTACK DAMAGE &amp; RECOVERY TEST ({activeSectorSpec.code})
-            </div>
+          {/* Mode-Gated Controls: DEMO Sandbox Tools vs LIVE Read-Only Lock Notice */}
+          {mode === 'demo' ? (
             <div
               style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                gap: 6,
+                backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                border: '1px solid rgba(217, 119, 6, 0.45)',
+                borderRadius: 12,
+                padding: 12,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
               }}
             >
+              <div>
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#FCD34D' }}>
+                  DEMO DAMAGE SANDBOX — TARGET: {activeSpec.code} ({activeVis.status})
+                </div>
+                <div style={{ fontSize: 11, color: '#E2E8F0', marginTop: 2 }}>
+                  Synthetic triggers test sector Red -&gt; Dark Red -&gt; Black states without touching real alerts.
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {[
+                  { id: 'syn_flood', label: 'SYN -> NIC', color: '#FCA5A5', bg: 'rgba(239,68,68,0.16)', border: '#DC2626' },
+                  { id: 'sqli', label: 'SQLi -> API', color: '#FCA5A5', bg: 'rgba(239,68,68,0.16)', border: '#DC2626' },
+                  { id: 'zeroday', label: '0-Day -> Neural', color: '#FCA5A5', bg: 'rgba(239,68,68,0.16)', border: '#DC2626' },
+                  { id: 'escalate', label: 'Heavy Damage', color: '#FECACA', bg: 'rgba(153,27,27,0.35)', border: '#991B1B' },
+                  { id: 'destroy', label: 'Destroy Area', color: '#E4E4E7', bg: '#09090B', border: '#52525B' },
+                  { id: 'restore', label: 'Restore All', color: '#67E8F9', bg: 'rgba(6,182,212,0.16)', border: '#0891B2' },
+                ].map((btn) => (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => applyDemoAction(btn.id)}
+                    style={{
+                      padding: '7px 11px',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      fontFamily: MONO_FONT,
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      backgroundColor: btn.bg,
+                      border: `1px solid ${btn.border}`,
+                      color: btn.color,
+                    }}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div
+              style={{
+                backgroundColor: '#05080E',
+                border: '1px solid #1E293B',
+                borderRadius: 12,
+                padding: '10px 14px',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+              }}
+            >
+              <span style={{ fontSize: 12, color: '#CBD5E1' }}>
+                <strong style={{ color: '#6EE7B7' }}>Live Mode Locked:</strong> Driven strictly by genuine host packets and detections. Attack simulation controls are hidden to avoid mixing real &amp; demo telemetry.
+              </span>
               <button
                 type="button"
-                onClick={() => applyAttackBurst('syn_flood')}
+                onClick={() => setMode('demo')}
                 style={{
-                  padding: '7px 6px',
-                  borderRadius: 7,
+                  padding: '6px 12px',
+                  borderRadius: 8,
                   cursor: 'pointer',
                   fontFamily: MONO_FONT,
-                  fontSize: 11,
+                  fontSize: 11.5,
                   fontWeight: 700,
-                  backgroundColor: 'rgba(239, 68, 68, 0.16)',
-                  border: '1px solid rgba(239, 68, 68, 0.55)',
-                  color: '#FCA5A5',
+                  backgroundColor: 'rgba(245, 158, 11, 0.14)',
+                  border: '1px solid #D97706',
+                  color: '#FCD34D',
                 }}
               >
-                SYN -&gt; NIC
-              </button>
-              <button
-                type="button"
-                onClick={() => applyAttackBurst('sqli')}
-                style={{
-                  padding: '7px 6px',
-                  borderRadius: 7,
-                  cursor: 'pointer',
-                  fontFamily: MONO_FONT,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  backgroundColor: 'rgba(239, 68, 68, 0.16)',
-                  border: '1px solid rgba(239, 68, 68, 0.55)',
-                  color: '#FCA5A5',
-                }}
-              >
-                SQLi -&gt; API
-              </button>
-              <button
-                type="button"
-                onClick={() => applyAttackBurst('zeroday')}
-                style={{
-                  padding: '7px 6px',
-                  borderRadius: 7,
-                  cursor: 'pointer',
-                  fontFamily: MONO_FONT,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  backgroundColor: 'rgba(239, 68, 68, 0.16)',
-                  border: '1px solid rgba(239, 68, 68, 0.55)',
-                  color: '#FCA5A5',
-                }}
-              >
-                0-Day -&gt; CNN
-              </button>
-              <button
-                type="button"
-                onClick={() => applyAttackBurst('escalate')}
-                style={{
-                  padding: '7px 6px',
-                  borderRadius: 7,
-                  cursor: 'pointer',
-                  fontFamily: MONO_FONT,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  backgroundColor: 'rgba(153, 27, 27, 0.35)',
-                  border: '1px solid #B91C1C',
-                  color: '#FECACA',
-                }}
-              >
-                Heavy Damage
-              </button>
-              <button
-                type="button"
-                onClick={() => applyAttackBurst('destroy')}
-                style={{
-                  padding: '7px 6px',
-                  borderRadius: 7,
-                  cursor: 'pointer',
-                  fontFamily: MONO_FONT,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  backgroundColor: '#09090B',
-                  border: '1px solid #52525B',
-                  color: '#E4E4E7',
-                }}
-              >
-                Destroy Sector
-              </button>
-              <button
-                type="button"
-                onClick={() => applyAttackBurst('restore')}
-                style={{
-                  padding: '7px 6px',
-                  borderRadius: 7,
-                  cursor: 'pointer',
-                  fontFamily: MONO_FONT,
-                  fontSize: 11,
-                  fontWeight: 700,
-                  backgroundColor: 'rgba(6, 182, 212, 0.18)',
-                  border: '1px solid rgba(34, 211, 238, 0.55)',
-                  color: '#67E8F9',
-                }}
-              >
-                Restore All
+                Open Demo Sandbox
               </button>
             </div>
-          </div>
+          )}
         </div>
-      </div>
+      ) : null}
     </div>
   );
 }

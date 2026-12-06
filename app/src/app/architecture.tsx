@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   Pressable,
   ScrollView,
   Text,
@@ -37,7 +36,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
   Workflow,
 } from "lucide-react-native";
 import type { ComponentType } from "react";
@@ -49,9 +47,6 @@ import SystemCore3D from "@/components/SystemCore3D";
 import { fetchHealthStatus, fetchModelMetrics } from "@/lib/api";
 import { formatCompactNumber, formatPercent } from "@/lib/format";
 import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
-
-const HERO_ART = require("../assets/images/nids_pipeline_hero.jpg");
-const HYBRID_CORE_ART = require("../assets/images/nids_hybrid_core.jpg");
 
 interface StageSpec {
   id: string;
@@ -462,11 +457,6 @@ export default function ArchitectureScreen() {
 
   const activeStage =
     PIPELINE_STAGES.find((stage) => stage.id === selectedId) ?? PIPELINE_STAGES[0];
-  const activeStageIdx = PIPELINE_STAGES.findIndex((s) => s.id === activeStage.id);
-  const cycleStage = () => {
-    const nextIdx = (activeStageIdx + 1) % PIPELINE_STAGES.length;
-    setSelectedId(PIPELINE_STAGES[nextIdx].id);
-  };
   const health = healthQuery.data;
   const metrics = metricsQuery.data;
   const hasSystemIssue = healthQuery.isError || metricsQuery.isError;
@@ -630,98 +620,6 @@ export default function ArchitectureScreen() {
         {/* Start of Architecture: Interactive 3D User Host Holographic Core & Live Damage Topology */}
         <SystemCore3D isActive={isFocused} metrics={metrics} />
 
-        {/* Interactive Visual Hero Banner Artwork Card */}
-        <View
-          className="soc-glass soc-card-3d overflow-hidden rounded-2xl border border-[#06B6D4]/30"
-          style={{
-            height: isWide ? 245 : 210,
-            backgroundColor: "#03050B",
-          }}
-        >
-          <Image
-            source={HERO_ART}
-            resizeMode="cover"
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-            }}
-            accessibilityLabel="NIDS Sentinel optical packet pipeline and neural shield visualization"
-          />
-          <LinearGradient
-            colors={[
-              "rgba(2, 4, 9, 0.14)",
-              "rgba(2, 4, 9, 0.56)",
-              "rgba(2, 4, 9, 0.96)",
-            ]}
-            locations={[0, 0.48, 1]}
-            style={{
-              flex: 1,
-              justifyContent: "flex-end",
-              padding: 18,
-            }}
-          >
-            <View className="flex-row flex-wrap items-end justify-between gap-3">
-              <View className="max-w-[700px]">
-                <View className="mb-1.5 flex-row flex-wrap items-center gap-2">
-                  <Pressable
-                    onPress={cycleStage}
-                    accessibilityRole="button"
-                    accessibilityLabel="Step to next NIDS pipeline stage"
-                    className="flex-row items-center gap-1.5 rounded-full border border-[#06B6D4]/55 bg-[#06B6D4]/20 px-2.5 py-0.5"
-                  >
-                    <Sparkles size={11} color="#67E8F9" />
-                    <Text className="text-[10px] font-extrabold uppercase tracking-widest text-[#67E8F9]">
-                      STAGE {activeStage.step}/05 · NEXT STAGE
-                    </Text>
-                    <ChevronRight size={11} color="#67E8F9" />
-                  </Pressable>
-                </View>
-                <Text className="text-lg font-black text-[#F9FAFB]">
-                  Zero-Blindspot Intrusion Detection Blueprint
-                </Text>
-                <Text className="mt-1 text-xs leading-4 text-[#CBD5E1]">
-                  Every packet passes sequentially through Scapy ingestion, 10s NSL-KDD sliding-window vectorization, dual stateful signature + RF/1D-CNN/IsolationForest inference, and 2.5s cooldown alert correlation.
-                </Text>
-              </View>
-
-              {metrics ? (
-                <View className="flex-row gap-2">
-                  <Pressable
-                    onPress={() => setSelectedId("detection")}
-                    accessibilityRole="button"
-                    accessibilityLabel="Inspect 1D-CNN detection stage"
-                    className="rounded-xl border border-[#1E293B] bg-[#04070E]/90 px-3 py-2"
-                  >
-                    <Text className="text-[10px] font-bold uppercase text-[#9CA3AF]">
-                      1D-CNN Acc
-                    </Text>
-                    <Text className="text-base font-black text-[#67E8F9]">
-                      {formatPercent(metrics.cnn_accuracy)}
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setSelectedId("detection")}
-                    accessibilityRole="button"
-                    accessibilityLabel="Inspect holdout AUC detection stage"
-                    className="rounded-xl border border-[#1E293B] bg-[#04070E]/90 px-3 py-2"
-                  >
-                    <Text className="text-[10px] font-bold uppercase text-[#9CA3AF]">
-                      Holdout AUC
-                    </Text>
-                    <Text className="text-base font-black text-[#6EE7B7]">
-                      {metrics.holdout_cnn_auc
-                        ? formatPercent(metrics.holdout_cnn_auc)
-                        : "N/A"}
-                    </Text>
-                  </Pressable>
-                </View>
-              ) : null}
-            </View>
-          </LinearGradient>
-        </View>
-
         {/* Interactive Pipeline Topology + 5 Stage Selector */}
         <LinearGradient
           colors={["rgba(10, 15, 28, 0.90)", "rgba(5, 8, 16, 0.95)"]}
@@ -869,87 +767,115 @@ export default function ArchitectureScreen() {
           </View>
         </LinearGradient>
 
-        {/* Interactive Dual-Core Visual Showcase + Ensemble Math */}
+        {/* Dual-Track Detection Engine Blueprint + Ensemble Gate */}
         <View className={isWide ? "flex-row gap-3.5" : "gap-3.5"}>
-          {/* Interactive Visual Isometric Illustration of Dual Detection */}
+          {/* Dual-Track Architecture Specification Panel */}
           <View
-            className="overflow-hidden rounded-2xl border border-[#10B981]/30"
+            className="soc-glass rounded-2xl border p-4"
             style={{
               flex: isWide ? 1 : undefined,
-              minHeight: 300,
-              backgroundColor: "#03050B",
+              ...SURFACE_CARD_STYLE,
             }}
           >
-            <Image
-              source={HYBRID_CORE_ART}
-              resizeMode="cover"
-              style={{
-                position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
-              }}
-              accessibilityLabel="Dual-track signature shield and deep neural network detection diagram"
-            />
-            <LinearGradient
-              colors={[
-                "rgba(2, 4, 9, 0.08)",
-                "rgba(2, 4, 9, 0.50)",
-                "rgba(2, 4, 9, 0.97)",
-              ]}
-              locations={[0, 0.5, 1]}
-              style={{
-                flex: 1,
-                justifyContent: "flex-end",
-                padding: 16,
-              }}
-            >
-              <View className="mb-2 flex-row flex-wrap gap-1.5">
-                {([
-                  { id: "rules", label: "Signature Track", color: "#FCD34D" },
-                  { id: "neural", label: "Neural Track", color: "#6EE7B7" },
-                  { id: "fusion", label: "Fusion Gate", color: "#67E8F9" },
-                ] as const).map((tab) => {
-                  const selected = dualTrackTab === tab.id;
-                  return (
-                    <Pressable
-                      key={tab.id}
-                      onPress={() => setDualTrackTab(tab.id)}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      className="rounded-full border px-2.5 py-0.5"
-                      style={{
-                        backgroundColor: selected
-                          ? "rgba(8, 12, 22, 0.92)"
-                          : "rgba(4, 7, 14, 0.65)",
-                        borderColor: selected ? tab.color : "#334155",
-                      }}
-                    >
-                      <Text
-                        className="text-[10px] font-extrabold uppercase tracking-wider"
-                        style={{ color: selected ? tab.color : "#94A3B8" }}
-                      >
-                        {tab.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+            <View className="flex-row items-center justify-between gap-2">
+              <View className="flex-row items-center gap-2">
+                <Layers size={18} color="#22D3EE" />
+                <Text className="text-[15px] font-bold text-[#F8FAFC]">
+                  Dual-Track Detection Core
+                </Text>
               </View>
-              <Text className="text-base font-extrabold text-[#F9FAFB]">
-                {dualTrackTab === "rules"
-                  ? "Track A · Stateful Signature Deques"
-                  : dualTrackTab === "neural"
-                  ? "Track B · RF + 1D-CNN + IsoForest"
-                  : "Stateful Rules + Neural Core Fusion"}
+              <Text className="font-mono text-[11px] font-bold text-[#94A3B8]">
+                SYNCHRONOUS PIPELINE
               </Text>
-              <Text className="mt-0.5 text-xs leading-4 text-[#CBD5E1]">
+            </View>
+
+            <View className="mt-3 flex-row flex-wrap gap-1.5">
+              {([
+                { id: "rules", label: "Signature Track", color: "#FCD34D" },
+                { id: "neural", label: "Neural Track", color: "#6EE7B7" },
+                { id: "fusion", label: "Fusion Gate", color: "#67E8F9" },
+              ] as const).map((tab) => {
+                const selected = dualTrackTab === tab.id;
+                return (
+                  <Pressable
+                    key={tab.id}
+                    onPress={() => setDualTrackTab(tab.id)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    className="rounded-lg border px-2.5 py-1"
+                    style={{
+                      backgroundColor: selected ? "#0F172A" : "#070B14",
+                      borderColor: selected ? tab.color : SOC_COLORS.borderSubtle,
+                    }}
+                  >
+                    <Text
+                      className="text-[11px] font-bold uppercase tracking-wider"
+                      style={{ color: selected ? tab.color : "#94A3B8" }}
+                    >
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <View
+              style={SURFACE_NESTED_STYLE}
+              className="mt-3 rounded-xl border p-3.5"
+            >
+              <Text className="text-[14px] font-bold text-[#F8FAFC]">
                 {dualTrackTab === "rules"
-                  ? "Deterministic O(1) sliding time windows flag SYN floods (5s), port sweeps (10s), and ICMP host scans (10s) with zero ML lag."
+                  ? "Track A · Deterministic Signature Deques"
                   : dualTrackTab === "neural"
-                  ? "Scores 45-dim NSL-KDD tensors across Random Forest multiclass, PyTorch 1D-CNN sequence weights, and Isolation Forest novelty."
-                  : "Deterministic signature counters run side-by-side with Random Forest, 1D-CNN, and Isolation Forest before converging inside the Alert Correlator."}
+                  ? "Track B · RF + PyTorch 1D-CNN + IsoForest"
+                  : "Converged Signature + Neural Correlator"}
               </Text>
-            </LinearGradient>
+              <Text className="mt-1.5 text-[13px] leading-5 text-[#CBD5E1]">
+                {dualTrackTab === "rules"
+                  ? "Lock-free O(1) sliding time windows evaluate SYN floods (5s), port sweeps (10s), ICMP host scans (10s), and payload patterns with sub-millisecond latency."
+                  : dualTrackTab === "neural"
+                  ? "Scores 45-dimensional NSL-KDD tensors in parallel across Random Forest multiclass classifiers, 1D-CNN sequence filters, and Isolation Forest novelty estimators."
+                  : "Every flow executes Track A deterministic rules alongside Track B neural scoring before passing a 2.5s cooldown dedup gate into the SQLite & WebSocket store."}
+              </Text>
+            </View>
+
+            <View className="mt-3 flex-row flex-wrap gap-2">
+              <View
+                style={SURFACE_NESTED_STYLE}
+                className="min-w-[130px] flex-1 rounded-xl border p-3"
+              >
+                <Text className="font-mono text-[10px] font-bold uppercase text-[#94A3B8]">
+                  Window Horizon
+                </Text>
+                <Text className="mt-1 font-mono text-sm font-bold text-[#67E8F9]">
+                  5s SYN · 10s Flow
+                </Text>
+              </View>
+              <View
+                style={SURFACE_NESTED_STYLE}
+                className="min-w-[130px] flex-1 rounded-xl border p-3"
+              >
+                <Text className="font-mono text-[10px] font-bold uppercase text-[#94A3B8]">
+                  Alert Cooldown
+                </Text>
+                <Text className="mt-1 font-mono text-sm font-bold text-[#6EE7B7]">
+                  2.5s Dedup Gate
+                </Text>
+              </View>
+              <View
+                style={SURFACE_NESTED_STYLE}
+                className="min-w-[130px] flex-1 rounded-xl border p-3"
+              >
+                <Text className="font-mono text-[10px] font-bold uppercase text-[#94A3B8]">
+                  Holdout AUC
+                </Text>
+                <Text className="mt-1 font-mono text-sm font-bold text-[#FCD34D]">
+                  {metrics?.holdout_cnn_auc
+                    ? formatPercent(metrics.holdout_cnn_auc)
+                    : "Active"}
+                </Text>
+              </View>
+            </View>
           </View>
 
           {/* Ensemble Math & Interactive Signature Rules */}

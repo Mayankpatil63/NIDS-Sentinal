@@ -7,7 +7,7 @@
 :root,
 html {
   color-scheme: dark;
-  background-color: #020306;
+  background-color: #030407;
   color: #f8fafc;
   font-family: 'Roboto', ui-sans-serif, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -15,7 +15,7 @@ html {
 }
 
 body {
-  background-color: #020306;
+  background-color: #030407;
   color: #f8fafc;
   font-family: 'Roboto', ui-sans-serif, system-ui, -apple-system, sans-serif;
   line-height: 1.5;
@@ -30,52 +30,22 @@ body button {
   font-family: 'Roboto', ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
-/* Tabular figures for live rates, timestamps, and counters */
 .font-mono,
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Crisp frosted dark-glass & 3D depth surfaces (antigravity-design-expert) */
+/* Restraint & discipline: subtle glass blur, no wobbly hover rotation or neon spam */
 .soc-glass {
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  box-shadow:
-    0 18px 42px -12px rgba(0, 0, 0, 0.72),
-    0 0 0 1px rgba(255, 255, 255, 0.06),
-    inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .soc-card-3d {
-  transform-style: preserve-3d;
-  transition:
-    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms ease,
-    border-color 200ms ease;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.72);
 }
 
-@media (hover: hover) {
-  .soc-glass:hover,
-  .soc-card-3d:hover {
-    transform: perspective(1100px) translateY(-3px) rotateX(1.2deg);
-    box-shadow:
-      0 26px 52px -14px rgba(6, 182, 212, 0.24),
-      0 0 0 1px rgba(34, 211, 238, 0.26),
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.22);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .soc-card-3d {
-    transition: none;
-  }
-  .soc-glass:hover,
-  .soc-card-3d:hover {
-    transform: none;
-  }
-}
-
-/* Better-UI + Better-Motion interactive control states */
+/* Crisp hardware tactile states only on actual controls */
 [role='button'],
 [role='radio'],
 [role='tab'],
@@ -83,11 +53,10 @@ button,
 a {
   -webkit-tap-highlight-color: transparent;
   transition:
-    transform 150ms ease-out,
-    box-shadow 150ms ease-out,
-    border-color 150ms ease-out,
-    background-color 150ms ease-out,
-    opacity 150ms ease-out;
+    border-color 140ms ease-out,
+    background-color 140ms ease-out,
+    opacity 140ms ease-out,
+    transform 120ms ease-out;
 }
 
 @media (hover: hover) {
@@ -95,22 +64,14 @@ a {
   [role='radio']:hover,
   [role='tab']:hover,
   button:hover {
-    border-color: rgba(34, 211, 238, 0.78) !important;
-    box-shadow:
-      0 0 0 1px rgba(34, 211, 238, 0.25),
-      0 12px 30px -10px rgba(6, 182, 212, 0.36),
-      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    border-color: #475569 !important;
   }
 }
 
-[role='button']:active,
-[role='radio']:active,
-[role='tab']:active,
 button:active {
-  transform: scale(0.96);
+  transform: scale(0.98);
 }
 
-[aria-disabled='true']:active,
 button:disabled:active {
   transform: none;
 }
@@ -123,24 +84,19 @@ button:disabled:active {
   a {
     transition: none;
   }
-  [role='button']:active,
-  [role='radio']:active,
-  [role='tab']:active,
   button:active {
     transform: none;
   }
 }
 
-/* Contain overscroll inside overlays & drawers */
 [aria-modal='true'],
 [role='dialog'] {
   overscroll-behavior: contain;
 }
 
-/* Sleek obsidian scrollbars for web */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #475569 #020306;
+  scrollbar-color: #334155 #030407;
 }
 
 *::-webkit-scrollbar {
@@ -149,20 +105,19 @@ button:disabled:active {
 }
 
 *::-webkit-scrollbar-track {
-  background: #020306;
+  background: #030407;
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #475569;
+  background-color: #334155;
   border-radius: 9999px;
-  border: 2px solid #020306;
+  border: 2px solid #030407;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #64748b;
+  background-color: #475569;
 }
 
-/* Accessible keyboard focus ring >= 3:1 contrast against dark backgrounds */
 :focus-visible {
   outline: 2px solid #22d3ee;
   outline-offset: 2px;

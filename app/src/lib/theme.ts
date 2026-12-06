@@ -1,33 +1,33 @@
 /**
- * Semantic Obsidian Cyber-Command design tokens (better-colors + better-ui).
+ * Authoritative Obsidian Engineering Console tokens.
+ * Clean matte surfaces, crisp structural hairlines, zero decorative bloat.
  */
 
 export const SOC_COLORS = {
-  // Deep black canvas behind crisp glowing GradientASCII 0/1 digits
-  bgCanvas: "#020306",
-  bgSurface: "#0A0F1A",
-  bgSurfaceSolid: "#090D16",
-  bgSurfaceGlass: "rgba(9, 13, 22, 0.90)",
-  bgSurfaceElevated: "rgba(14, 20, 34, 0.94)",
-  bgSurfaceHover: "rgba(18, 28, 48, 0.96)",
-  bgNested: "rgba(5, 8, 15, 0.92)",
+  bgCanvas: "#030407",
+  bgSurface: "#090D14",
+  bgSurfaceSolid: "#090D14",
+  bgSurfaceGlass: "rgba(9, 13, 20, 0.94)",
+  bgSurfaceElevated: "#0F1623",
+  bgSurfaceHover: "#131C2B",
+  bgNested: "#05080E",
 
-  // Clean structural hairlines & interactive borders
-  borderSubtle: "rgba(148, 163, 184, 0.24)",
-  borderStrong: "rgba(148, 163, 184, 0.42)",
-  borderSpecularTop: "rgba(255, 255, 255, 0.14)",
-  borderActiveCyan: "#22D3EE",
-  borderActiveEmerald: "#10B981",
-  borderActiveAmber: "#F59E0B",
-  borderActiveCrimson: "#EF4444",
+  // Crisp structural borders without neon clutter
+  borderSubtle: "#1E293B",
+  borderStrong: "#334155",
+  borderSpecularTop: "#273549",
+  borderActiveCyan: "#0891B2",
+  borderActiveEmerald: "#059669",
+  borderActiveAmber: "#D97706",
+  borderActiveCrimson: "#DC2626",
 
-  // Crisp accessible foreground text
+  // High-contrast readable text
   textPrimary: "#F8FAFC",
   textBody: "#E2E8F0",
   textSecondary: "#CBD5E1",
   textMuted: "#94A3B8",
 
-  // Semantic accents
+  // Functional semantic accents
   accentCyan: "#22D3EE",
   textCyan: "#67E8F9",
   accentEmerald: "#10B981",
