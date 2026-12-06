@@ -22,7 +22,8 @@ import GlitchText from "@/components/GlitchText";
 import { LiveCaptureControls } from "@/components/LiveCaptureControls";
 import { SeverityCards } from "@/components/SeverityCards";
 import { ThroughputChart } from "@/components/ThroughputChart";
-import { fetchHealthStatus } from "@/lib/api";
+import UserSystem3DCore from "@/components/UserSystem3DCore";
+import { fetchHealthStatus, fetchSystemProfile } from "@/lib/api";
 import { SEVERITY_CONFIG, SEVERITY_ORDER } from "@/lib/severity";
 import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
 import { useNidsStore } from "@/store/useNidsStore";
@@ -60,6 +61,13 @@ export default function LiveMonitorScreen() {
     queryKey: ["live-monitor-health"],
     queryFn: fetchHealthStatus,
     refetchInterval: 10000,
+    enabled: isFocused,
+  });
+
+  const systemProfileQuery = useQuery({
+    queryKey: ["user-system-profile"],
+    queryFn: fetchSystemProfile,
+    refetchInterval: 30000,
     enabled: isFocused,
   });
 
@@ -313,6 +321,23 @@ export default function LiveMonitorScreen() {
           </Pressable>
         </View>
       ) : null}
+
+      {/* Interactive 3D User System Core & Unique System-State Visualizer */}
+      <UserSystem3DCore
+        systemProfile={systemProfileQuery.data ?? null}
+        health={healthQuery.data ?? null}
+        connectionStatus={connectionStatus}
+        alerts={alerts}
+        stats={stats}
+        isFocused={isFocused}
+        onReconnect={() => {
+          void hydrateInitial();
+          void healthQuery.refetch();
+          void systemProfileQuery.refetch();
+          connectWebSocket();
+        }}
+        onSelectAlert={setSelectedAlert}
+      />
 
       {/* Unified Telemetry KPI Ribbon + Severity Spectrum */}
       <SeverityCards

@@ -31,6 +31,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AlertDetailSheet } from "@/components/AlertDetailSheet";
 import { AlertFeedItem } from "@/components/AlertFeedItem";
 import GlitchText from "@/components/GlitchText";
+import { SystemStateCard } from "@/components/SystemStateCard";
 import {
   fetchModelMetrics,
   fetchRecentAlerts,
@@ -717,26 +718,18 @@ export default function AlertsHistoryScreen() {
 
     if (alertsQuery.isError) {
       return (
-        <View className="items-center justify-center rounded-xl border border-[#EF4444]/40 bg-[#111827] px-6 py-10">
-          <GlitchText
-            mode="slices"
-            trigger="always"
-            speed={0.8}
-            intensity={0.45}
-            offset={5}
-            fontSize={14}
-            fontWeight={700}
-            color="#FCA5A5"
-            shadowColors={["#ef4444", "#06b6d4"]}
-          >
-            Failed to Load Alert History
-          </GlitchText>
-          <Text className="mt-1.5 text-center text-xs text-[#9CA3AF]">
-            {alertsQuery.error instanceof Error
+        <SystemStateCard
+          state="offline"
+          detail={
+            alertsQuery.error instanceof Error
               ? alertsQuery.error.message
-              : "Backend API unreachable."}
-          </Text>
-        </View>
+              : "Backend API unreachable."
+          }
+          onRetry={() => {
+            void alertsQuery.refetch();
+            void metricsQuery.refetch();
+          }}
+        />
       );
     }
 

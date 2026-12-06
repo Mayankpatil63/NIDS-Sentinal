@@ -6,6 +6,9 @@ import csv
 import io
 import json
 import math
+import os
+import platform
+import socket
 from pathlib import Path
 from typing import Any, Literal
 
@@ -20,6 +23,7 @@ from backend.api.validation import (
     ValidationError,
     sanitize_csv_cell,
     sanitize_search_query,
+    sanitize_text_output,
     validate_dataset_upload,
     validate_interface_name,
     validate_severity_param,
@@ -81,6 +85,35 @@ async def get_health() -> dict[str, Any]:
         "scenario": runtime.scenario,
         "models_loaded": runtime.ml_engine.is_loaded,
         "fallback_reason": runtime.fallback_reason,
+    }
+
+
+def _resolve_local_ip() -> str:
+    """Safely inspect the primary local host IPv4 address without transmitting traffic."""
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        sock.connect(("10.255.255.255", 1))
+        return sock.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        sock.close()
+
+
+@router.get("/api/system/profile")
+async def get_system_profile() -> dict[str, Any]:
+    """Return sanitized metadata describing the user's particular host system."""
+    raw_iface = getattr(runtime.sniffer, "interface", None) or "default"
+    return {
+        "hostname": sanitize_text_output(platform.node() or "local-workstation", max_len=64),
+        "os_name": sanitize_text_output(f"{platform.system()} {platform.release()}".strip(), max_len=64),
+        "arch": sanitize_text_output(platform.machine() or "x86_64", max_len=32),
+        "cpu_cores": int(os.cpu_count() or 1),
+        "python_version": sanitize_text_output(platform.python_version(), max_len=24),
+        "local_ip": sanitize_text_output(_resolve_local_ip(), max_len=45),
+        "capture_interface": sanitize_text_output(str(raw_iface), max_len=64),
+        "capture_mode": sanitize_text_output(runtime.mode, max_len=24),
+        "models_loaded": bool(runtime.ml_engine.is_loaded),
     }
 
 

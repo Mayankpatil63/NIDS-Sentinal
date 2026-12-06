@@ -26,6 +26,18 @@ export interface HealthStatus {
   fallback_reason: string | null;
 }
 
+export interface SystemProfile {
+  hostname: string;
+  os_name: string;
+  arch: string;
+  cpu_cores: number;
+  python_version: string;
+  local_ip: string;
+  capture_interface: string;
+  capture_mode: string;
+  models_loaded: boolean;
+}
+
 export type ConnectionStatus = "connecting" | "connected" | "disconnected";
 
 export interface AlertItem {

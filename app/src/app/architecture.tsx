@@ -45,6 +45,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import ArchitectureLiveVisualizer from "@/components/ArchitectureLiveVisualizer";
 import ElectricLogo from "@/components/ElectricLogo";
 import GlitchText from "@/components/GlitchText";
+import { SystemStateCard } from "@/components/SystemStateCard";
 import { fetchHealthStatus, fetchModelMetrics } from "@/lib/api";
 import { formatCompactNumber, formatPercent } from "@/lib/format";
 import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
@@ -625,6 +626,16 @@ export default function ArchitectureScreen() {
             </View>
           ) : null}
         </View>
+
+        {hasSystemIssue ? (
+          <SystemStateCard
+            state={health?.status === "maintenance" ? "maintenance" : "offline"}
+            onRetry={() => {
+              void healthQuery.refetch();
+              void metricsQuery.refetch();
+            }}
+          />
+        ) : null}
 
         {/* Interactive Visual Hero Banner Artwork Card */}
         <View

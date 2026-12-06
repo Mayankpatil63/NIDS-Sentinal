@@ -6,6 +6,7 @@ import type {
   HealthStatus,
   ModelMetrics,
   SimulationScenario,
+  SystemProfile,
   TrafficStat,
   TrainingHistoryEntry,
 } from "@/types/nids";
@@ -166,6 +167,10 @@ export async function postSimulationScenario(
 
 export async function fetchHealthStatus(): Promise<HealthStatus> {
   return requestJson<HealthStatus>("/api/health");
+}
+
+export async function fetchSystemProfile(): Promise<SystemProfile> {
+  return requestJson<SystemProfile>("/api/system/profile");
 }
 
 export async function deleteAllAlerts(): Promise<{
