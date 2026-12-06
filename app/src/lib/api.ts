@@ -11,16 +11,33 @@ import type {
 } from "@/types/nids";
 
 const DEFAULT_API_PORT = 8000;
+const ALLOWED_SEVERITIES = new Set(["ALL", "CRITICAL", "HIGH", "MEDIUM", "LOW"]);
+const ALLOWED_MODES = new Set<CaptureMode>(["live", "idle", "simulator"]);
+const ALLOWED_SCENARIOS = new Set<SimulationScenario>([
+  "normal",
+  "syn_flood",
+  "port_scan",
+  "icmp_sweep",
+  "stop",
+]);
+
+function normalizeSafeBaseUrl(rawUrl: string): string {
+  const trimmed = rawUrl.trim().replace(/\/+$/, "");
+  if (!/^https?:\/\/[A-Za-z0-9.\-:]+(:\d+)?(\/.*)?$/.test(trimmed)) {
+    return `http://127.0.0.1:${DEFAULT_API_PORT}`;
+  }
+  return trimmed;
+}
 
 export function getApiBaseUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
   if (envUrl) {
-    return envUrl.replace(/\/+$/, "");
+    return normalizeSafeBaseUrl(envUrl);
   }
 
   if (Platform.OS === "web" && typeof window !== "undefined") {
     const { protocol, hostname } = window.location;
-    if (hostname) {
+    if (hostname && /^[A-Za-z0-9.\-:]+$/.test(hostname)) {
       const httpProto = protocol === "https:" ? "https:" : "http:";
       return `${httpProto}//${hostname}:${DEFAULT_API_PORT}`;
     }
@@ -39,8 +56,12 @@ export function getWsAlertsUrl(): string {
 
 export function getExportCsvUrl(severity?: string): string {
   const base = getApiBaseUrl();
-  if (severity && severity !== "ALL") {
-    return `${base}/api/export/csv?severity=${encodeURIComponent(severity)}`;
+  const normalized = severity?.trim().toUpperCase();
+  if (normalized && normalized !== "ALL") {
+    if (!ALLOWED_SEVERITIES.has(normalized)) {
+      throw new Error(`Invalid severity filter: ${severity}`);
+    }
+    return `${base}/api/export/csv?severity=${encodeURIComponent(normalized)}`;
   }
   return `${base}/api/export/csv`;
 }
@@ -72,9 +93,18 @@ export async function fetchRecentAlerts(params?: {
   severity?: string;
 }): Promise<AlertItem[]> {
   const search = new URLSearchParams();
-  if (params?.limit) search.set("limit", String(params.limit));
-  if (params?.severity && params.severity !== "ALL") {
-    search.set("severity", params.severity);
+  if (params?.limit !== undefined) {
+    const bounded = Math.min(500, Math.max(1, Math.trunc(params.limit)));
+    search.set("limit", String(bounded));
+  }
+  if (params?.severity) {
+    const sev = params.severity.trim().toUpperCase();
+    if (!ALLOWED_SEVERITIES.has(sev)) {
+      throw new Error(`Invalid severity filter: ${params.severity}`);
+    }
+    if (sev !== "ALL") {
+      search.set("severity", sev);
+    }
   }
   const qs = search.toString();
   const data = await requestJson<
@@ -125,6 +155,9 @@ export async function fetchTrainingHistory(
 export async function postSimulationScenario(
   scenario: SimulationScenario
 ): Promise<{ status?: string; scenario?: string; stats?: TrafficStat }> {
+  if (!ALLOWED_SCENARIOS.has(scenario)) {
+    throw new Error(`Unsupported scenario: ${String(scenario)}`);
+  }
   return requestJson("/api/simulate", {
     method: "POST",
     body: JSON.stringify({ scenario }),
@@ -151,6 +184,9 @@ export async function postCaptureMode(mode: CaptureMode): Promise<{
   fallback_reason?: string | null;
   stats?: TrafficStat;
 }> {
+  if (!ALLOWED_MODES.has(mode)) {
+    throw new Error(`Unsupported capture mode: ${String(mode)}`);
+  }
   return requestJson("/api/capture/mode", {
     method: "POST",
     body: JSON.stringify({ mode }),

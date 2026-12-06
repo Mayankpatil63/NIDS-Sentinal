@@ -5,30 +5,71 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, HTTPException, Query, Response, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, File, HTTPException, Query, Response, UploadFile, WebSocket, WebSocketDisconnect
+from pydantic import BaseModel, ConfigDict, Field, ValidationError as PydanticValidationError, field_validator
 
 from backend.api.runtime import runtime
+from backend.api.validation import (
+    MAX_SEARCH_LENGTH,
+    MAX_UPLOAD_BYTES,
+    MAX_WS_FRAME_BYTES,
+    ValidationError,
+    sanitize_csv_cell,
+    sanitize_search_query,
+    validate_dataset_upload,
+    validate_interface_name,
+    validate_severity_param,
+)
+from backend.ml.preprocess import DATA_DIR, load_or_generate_dataset
 from backend.storage.database import query_alerts
 
 router = APIRouter()
 
 
 class SimulateRequest(BaseModel):
-    """Request payload for POST /api/simulate."""
+    """Strict request payload for POST /api/simulate."""
+
+    model_config = ConfigDict(extra="forbid")
 
     scenario: Literal["normal", "syn_flood", "port_scan", "icmp_sweep", "sqli", "mixed", "stop"]
-    rate: float = Field(default=1.0, ge=0.1, le=10.0)
+    rate: float = Field(default=1.0, ge=0.1, le=10.0, allow_inf_nan=False)
+
+    @field_validator("rate", mode="before")
+    @classmethod
+    def _reject_non_numeric_rate(cls, val: Any) -> float:
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            raise ValueError("rate must be a finite number between 0.1 and 10.0.")
+        num = float(val)
+        if not math.isfinite(num):
+            raise ValueError("rate must be a finite number.")
+        return num
 
 
 class CaptureModeRequest(BaseModel):
-    """Request payload for POST /api/capture/mode."""
+    """Strict request payload for POST /api/capture/mode."""
+
+    model_config = ConfigDict(extra="forbid")
 
     mode: Literal["live", "idle", "simulator"]
-    interface: str | None = None
+    interface: str | None = Field(default=None, max_length=64)
+
+    @field_validator("interface")
+    @classmethod
+    def _validate_iface(cls, val: str | None) -> str | None:
+        return validate_interface_name(val)
+
+
+class TelemetryCommand(BaseModel):
+    """Strict WebSocket command schema for /ws/telemetry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["inject", "ping"]
+    scenario: Literal["normal", "port_scan", "syn_flood", "icmp_sweep", "sqli"] | None = None
 
 
 @router.get("/api/health")
@@ -45,17 +86,23 @@ async def get_health() -> dict[str, Any]:
 
 @router.get("/api/alerts")
 async def list_alerts(
-    severity: str | None = Query(default=None),
+    severity: str | None = Query(default=None, max_length=16),
     limit: int = Query(default=50, ge=1, le=500),
-    offset: int = Query(default=0, ge=0),
-    search: str | None = Query(default=None),
+    offset: int = Query(default=0, ge=0, le=50000),
+    search: str | None = Query(default=None, max_length=MAX_SEARCH_LENGTH),
 ) -> dict[str, Any]:
-    """Query persisted alerts with optional severity filtering, search, and pagination."""
+    """Query persisted alerts with strict severity/search validation and pagination."""
+    try:
+        clean_severity = validate_severity_param(severity)
+        clean_search = sanitize_search_query(search)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
     items, total = await query_alerts(
-        severity=severity,
+        severity=clean_severity,
         limit=limit,
         offset=offset,
-        search=search,
+        search=clean_search,
     )
     return {"items": items, "total": total}
 
@@ -122,31 +169,83 @@ async def get_training_history(limit: int = Query(default=40, ge=1, le=300)) -> 
     return {"items": rows[-limit:], "total": len(rows)}
 
 
+@router.post("/api/datasets/upload")
+async def upload_dataset_csv(file: UploadFile = File(...)) -> dict[str, Any]:
+    """Validate and safely store an uploaded CSV/TXT NIDS dataset inside DATA_DIR/uploads."""
+    raw = await file.read(MAX_UPLOAD_BYTES + 1)
+    try:
+        safe_name, safe_bytes = validate_dataset_upload(
+            file.filename,
+            raw,
+            max_bytes=MAX_UPLOAD_BYTES,
+        )
+    except ValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    upload_dir = (DATA_DIR / "uploads").resolve()
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    dest = (upload_dir / safe_name).resolve()
+    if upload_dir not in dest.parents:
+        raise HTTPException(status_code=400, detail="Resolved upload path escapes sandbox directory.")
+
+    tmp = dest.with_suffix(".tmp")
+    try:
+        tmp.write_bytes(safe_bytes)
+        tmp.replace(dest)
+        parsed = load_or_generate_dataset(csv_path=dest)
+    except (ValidationError, ValueError) as exc:
+        dest.unlink(missing_ok=True)
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        dest.unlink(missing_ok=True)
+        tmp.unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail="Invalid dataset CSV structure.") from exc
+
+    return {
+        "status": "uploaded",
+        "filename": safe_name,
+        "rows": int(len(parsed)),
+        "size_bytes": len(safe_bytes),
+    }
+
+
 @router.post("/api/simulate")
 async def control_simulator(payload: SimulateRequest) -> dict[str, Any]:
     """Start, switch, or stop synthetic attack simulation scenarios."""
     try:
         return await runtime.set_simulation(payload.scenario, payload.rate)
-    except ValueError as exc:
+    except (ValidationError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/api/capture/mode")
 async def switch_capture_mode(payload: CaptureModeRequest) -> dict[str, Any]:
-    """Switch between live packet capture and simulator mode."""
+    """Switch between live packet capture and idle mode."""
     try:
         return runtime.set_capture_mode(payload.mode, payload.interface)
-    except ValueError as exc:
+    except (ValidationError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.get("/api/export/csv")
 async def export_alerts_csv(
-    severity: str | None = Query(default=None),
-    search: str | None = Query(default=None),
+    severity: str | None = Query(default=None, max_length=16),
+    search: str | None = Query(default=None, max_length=MAX_SEARCH_LENGTH),
 ) -> Response:
-    """Export stored alerts as a downloadable CSV attachment."""
-    items, _ = await query_alerts(severity=severity, limit=5000, offset=0, search=search)
+    """Export stored alerts as a formula-safe downloadable CSV attachment."""
+    try:
+        clean_severity = validate_severity_param(severity)
+        clean_search = sanitize_search_query(search)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    items, _ = await query_alerts(
+        severity=clean_severity,
+        limit=5000,
+        offset=0,
+        search=clean_search,
+    )
 
     fieldnames = [
         "id",
@@ -172,11 +271,12 @@ async def export_alerts_csv(
     writer = csv.DictWriter(buf, fieldnames=fieldnames, extrasaction="ignore")
     writer.writeheader()
     for item in items:
-        writer.writerow(item)
+        safe_row = {key: sanitize_csv_cell(item.get(key)) for key in fieldnames}
+        writer.writerow(safe_row)
 
     return Response(
         content=buf.getvalue(),
-        media_type="text/csv",
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="nids_alerts.csv"'},
     )
 
@@ -203,7 +303,12 @@ async def alerts_websocket(websocket: WebSocket) -> None:
             },
         )
         while True:
-            await websocket.receive_text()
+            msg = await websocket.receive_text()
+            if len(msg) > MAX_WS_FRAME_BYTES:
+                await runtime.ws_manager.send_personal(
+                    websocket,
+                    {"type": "error", "detail": "WebSocket frame exceeds size limit."},
+                )
     except WebSocketDisconnect:
         await runtime.ws_manager.disconnect(websocket)
     except Exception:
@@ -212,7 +317,7 @@ async def alerts_websocket(websocket: WebSocket) -> None:
 
 @router.websocket("/ws/telemetry")
 async def telemetry_websocket(websocket: WebSocket) -> None:
-    """Stream 5-stage NIDS pipeline node telemetry and handle burst commands."""
+    """Stream 5-stage NIDS pipeline node telemetry and handle strictly validated commands."""
     await runtime.telemetry_ws_manager.connect(websocket)
     try:
         await runtime.telemetry_ws_manager.send_personal(
@@ -220,20 +325,37 @@ async def telemetry_websocket(websocket: WebSocket) -> None:
             runtime.get_telemetry_snapshot(),
         )
         while True:
-            raw = await websocket.receive_json()
-            if not isinstance(raw, dict):
+            raw_text = await websocket.receive_text()
+            if len(raw_text.encode("utf-8", errors="ignore")) > MAX_WS_FRAME_BYTES:
+                await runtime.telemetry_ws_manager.send_personal(
+                    websocket,
+                    {"type": "telemetry_error", "detail": "WebSocket frame exceeds max size."},
+                )
                 continue
-            action = raw.get("action")
-            if action == "inject":
-                scenario = str(raw.get("scenario", "normal")).strip().lower()
+            try:
+                cmd = TelemetryCommand.model_validate_json(raw_text)
+            except PydanticValidationError:
+                await runtime.telemetry_ws_manager.send_personal(
+                    websocket,
+                    {"type": "telemetry_error", "detail": "Invalid telemetry command payload."},
+                )
+                continue
+
+            if cmd.action == "inject":
+                if not cmd.scenario:
+                    await runtime.telemetry_ws_manager.send_personal(
+                        websocket,
+                        {"type": "telemetry_error", "detail": "Scenario is required for inject action."},
+                    )
+                    continue
                 try:
-                    await runtime.inject_telemetry_burst(scenario)
-                except ValueError as exc:
+                    await runtime.inject_telemetry_burst(cmd.scenario)
+                except (ValidationError, ValueError) as exc:
                     await runtime.telemetry_ws_manager.send_personal(
                         websocket,
                         {"type": "telemetry_error", "detail": str(exc)},
                     )
-            elif action == "ping":
+            elif cmd.action == "ping":
                 await runtime.telemetry_ws_manager.send_personal(
                     websocket,
                     {"type": "pong"},

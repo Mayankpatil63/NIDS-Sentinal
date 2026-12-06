@@ -14,6 +14,11 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from backend.api.validation import (
+    escape_like_pattern,
+    sanitize_search_query,
+    validate_severity_param,
+)
 from backend.storage.models import AlertModel, Base, TrafficStatModel
 
 DEFAULT_DB_PATH: Path = Path(__file__).resolve().parent.parent / "nids_sentinel.db"
@@ -94,18 +99,21 @@ def _apply_alert_filters(
     severity: str | None = None,
     search: str | None = None,
 ) -> Any:
-    if severity:
-        stmt = stmt.where(AlertModel.severity == severity.upper())
-    if search:
-        term = f"%{search.strip()}%"
+    clean_severity = validate_severity_param(severity)
+    if clean_severity:
+        stmt = stmt.where(AlertModel.severity == clean_severity)
+    clean_search = sanitize_search_query(search)
+    if clean_search:
+        escaped = escape_like_pattern(clean_search)
+        term = f"%{escaped}%"
         stmt = stmt.where(
             or_(
-                AlertModel.src_ip.ilike(term),
-                AlertModel.dst_ip.ilike(term),
-                AlertModel.attack_family.ilike(term),
-                AlertModel.rule_triggered.ilike(term),
-                AlertModel.service.ilike(term),
-                AlertModel.summary.ilike(term),
+                AlertModel.src_ip.ilike(term, escape="\\"),
+                AlertModel.dst_ip.ilike(term, escape="\\"),
+                AlertModel.attack_family.ilike(term, escape="\\"),
+                AlertModel.rule_triggered.ilike(term, escape="\\"),
+                AlertModel.service.ilike(term, escape="\\"),
+                AlertModel.summary.ilike(term, escape="\\"),
             )
         )
     return stmt

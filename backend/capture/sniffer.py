@@ -6,6 +6,7 @@ import queue
 import time
 from typing import Any, Callable
 
+from backend.api.validation import ValidationError, validate_interface_name
 from backend.capture.flow_extractor import PacketEvent, infer_service
 
 
@@ -104,20 +105,26 @@ class LiveSniffer:
     ) -> tuple[bool, str | None]:
         """Attempt to start Scapy AsyncSniffer; returns (started, fallback_reason)."""
         self.stop()
+        clean_iface = validate_interface_name(interface)
         self._on_packet = on_packet
-        self.interface = interface
+        self.interface = clean_iface
         self.fallback_reason = None
 
         try:
-            from scapy.all import AsyncSniffer  # type: ignore
+            from scapy.all import AsyncSniffer, get_if_list  # type: ignore
+
+            if clean_iface:
+                available = set(get_if_list() or [])
+                if available and clean_iface not in available:
+                    raise ValidationError(f"Unknown network interface: {clean_iface}")
 
             kwargs: dict[str, Any] = {
                 "prn": self._handle_packet,
                 "store": False,
                 "filter": "ip",
             }
-            if interface:
-                kwargs["iface"] = interface
+            if clean_iface:
+                kwargs["iface"] = clean_iface
 
             sniffer = AsyncSniffer(**kwargs)
             sniffer.start()
@@ -129,6 +136,8 @@ class LiveSniffer:
             self._sniffer = sniffer
             self.is_running = True
             return True, None
+        except ValidationError:
+            raise
         except Exception as exc:
             self._sniffer = None
             self.is_running = False

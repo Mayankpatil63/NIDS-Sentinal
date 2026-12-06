@@ -12,6 +12,8 @@ from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
+from backend.api.validation import validate_dataset_path
+
 DATA_DIR: Path = Path(__file__).resolve().parent / "data"
 
 NSL_KDD_TRAIN_URL = "https://raw.githubusercontent.com/defcom17/NSL_KDD/master/KDDTrain%2B.txt"
@@ -642,9 +644,10 @@ def load_or_generate_dataset(
     n_samples: int = 6000,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Load an NSL-KDD CSV if present, normalize labels/columns, or generate synthetic data."""
-    if csv_path is not None and Path(csv_path).is_file():
-        df = pd.read_csv(csv_path)
+    """Load a strictly validated NSL-KDD CSV if present, or generate fallback data."""
+    if csv_path is not None:
+        safe_path = validate_dataset_path(csv_path)
+        df = pd.read_csv(safe_path, nrows=500_000)
         if "difficulty" in df.columns:
             df = df.drop(columns=["difficulty"])
 

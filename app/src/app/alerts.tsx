@@ -93,12 +93,19 @@ export default function AlertsHistoryScreen() {
     });
   }, [alertsQuery.data, searchQuery]);
 
+  const handleSearchChange = (text: string) => {
+    const cleaned = text.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 128);
+    setSearchQuery(cleaned);
+  };
+
   const handleExportCsv = async () => {
     const url = getExportCsvUrl(severityFilter);
+    if (!/^https?:\/\//i.test(url)) return;
     if (Platform.OS === "web" && typeof document !== "undefined") {
       const link = document.createElement("a");
       link.href = url;
       link.download = "nids_alerts.csv";
+      link.rel = "noopener noreferrer";
       link.target = "_blank";
       document.body.appendChild(link);
       link.click();
@@ -318,7 +325,8 @@ export default function AlertsHistoryScreen() {
           <Search size={16} color="#9CA3AF" />
           <TextInput
             value={searchQuery}
-            onChangeText={setSearchQuery}
+            onChangeText={handleSearchChange}
+            maxLength={128}
             placeholder="Search by IP, port, service, rule, or attack family..."
             placeholderTextColor="#9CA3AF"
             accessibilityLabel="Search historical alerts"

@@ -8,6 +8,11 @@ from collections import deque
 from datetime import datetime, timezone
 from typing import Any
 
+from backend.api.validation import (
+    ValidationError,
+    sanitize_text_output,
+    validate_interface_name,
+)
 from backend.api.ws_manager import ConnectionManager
 from backend.capture.flow_extractor import FlowWindowExtractor, PacketEvent
 from backend.capture.simulator import TrafficSimulator, VALID_SCENARIOS
@@ -147,7 +152,10 @@ class NidsRuntime:
             "severity": tier,
             "action": badge,
             "latency_ms": round(latency_ms, 2),
-            "payload_preview": str(event.payload_hints.get("payload_preview", "") or ""),
+            "payload_preview": sanitize_text_output(
+                event.payload_hints.get("payload_preview", ""),
+                max_len=240,
+            ),
         }
 
     def _update_telemetry_nodes(
@@ -452,6 +460,7 @@ class NidsRuntime:
 
     def set_capture_mode(self, mode: str, interface: str | None = None) -> dict[str, Any]:
         """Switch between live Scapy capture and idle (paused) capture."""
+        clean_iface = validate_interface_name(interface)
         if mode in ("idle", "simulator"):
             self.sniffer.stop()
             self.mode = mode
@@ -466,7 +475,7 @@ class NidsRuntime:
             }
 
         if mode == "live":
-            started, reason = self.sniffer.start(interface=interface)
+            started, reason = self.sniffer.start(interface=clean_iface)
             if started:
                 self.mode = "live"
                 self.fallback_reason = None
@@ -476,12 +485,12 @@ class NidsRuntime:
             return {
                 "mode": self.mode,
                 "requested_mode": mode,
-                "interface": interface,
+                "interface": clean_iface,
                 "fallback_reason": self.fallback_reason,
                 "stats": self.current_stat,
             }
 
-        raise ValueError(f"Unsupported capture mode: {mode}")
+        raise ValidationError(f"Unsupported capture mode: {mode}")
 
     async def inject_telemetry_burst(self, scenario: str) -> dict[str, Any]:
         """Run a non-persistent burst through the real detection core for architecture telemetry."""

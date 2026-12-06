@@ -188,6 +188,8 @@ function seededUnit(i, salt = 1) {
   return x - Math.floor(x);
 }
 
+const ALLOWED_BURST_SCENARIOS = new Set(['normal', 'port_scan', 'syn_flood', 'sqli']);
+
 const ArchitectureLiveVisualizer = ({ isActive = true }) => {
   const [streamMode, setStreamMode] = useState('live');
   const [wsState, setWsState] = useState('connecting');
@@ -310,10 +312,10 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
       };
 
       ws.onmessage = evt => {
-        if (wsRef.current !== ws || typeof evt.data !== 'string') return;
+        if (wsRef.current !== ws || typeof evt.data !== 'string' || evt.data.length > 65536) return;
         try {
           const msg = JSON.parse(evt.data);
-          if (msg.type === 'telemetry_snapshot' || msg.type === 'telemetry_tick') {
+          if (msg && typeof msg === 'object' && (msg.type === 'telemetry_snapshot' || msg.type === 'telemetry_tick')) {
             applyTelemetryPayload(msg);
           }
         } catch {
@@ -394,6 +396,7 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
   }, [isActive, streamMode]);
 
   const handleInjectBurst = scenario => {
+    if (!ALLOWED_BURST_SCENARIOS.has(scenario)) return;
     setLastScenario(scenario);
     if (streamMode === 'live' && wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ action: 'inject', scenario }));
