@@ -18,6 +18,8 @@ import type {
   WsIncomingMessage,
 } from "@/types/nids";
 
+import type { SystemSiteStatus } from "@/components/SystemStatusScreen";
+
 const MAX_LIVE_ALERTS = 150;
 const MAX_THROUGHPUT_POINTS = 30;
 const FLUSH_INTERVAL_MS = 150;
@@ -35,10 +37,12 @@ interface NidsState {
   captureMode: CaptureMode;
   isCommandPending: boolean;
   lastError: string | null;
+  previewStatusMode: SystemSiteStatus | null;
 
   setSeverityFilter: (filter: "ALL" | Severity) => void;
   setSelectedAlert: (alert: AlertItem | null) => void;
   clearError: () => void;
+  setPreviewStatusMode: (mode: SystemSiteStatus | null) => void;
   hydrateInitial: () => Promise<void>;
   connectWebSocket: () => void;
   disconnectWebSocket: () => void;
@@ -192,10 +196,12 @@ export const useNidsStore = create<NidsState>((set, get) => {
     captureMode: "live",
     isCommandPending: false,
     lastError: null,
+    previewStatusMode: null,
 
     setSeverityFilter: (filter) => set({ severityFilter: filter }),
     setSelectedAlert: (alert) => set({ selectedAlert: alert }),
     clearError: () => set({ lastError: null }),
+    setPreviewStatusMode: (mode) => set({ previewStatusMode: mode }),
 
     hydrateInitial: async () => {
       const [statsResult, alertsResult] = await Promise.allSettled([

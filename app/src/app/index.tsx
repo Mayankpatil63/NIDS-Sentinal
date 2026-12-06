@@ -22,8 +22,7 @@ import GlitchText from "@/components/GlitchText";
 import { LiveCaptureControls } from "@/components/LiveCaptureControls";
 import { SeverityCards } from "@/components/SeverityCards";
 import { ThroughputChart } from "@/components/ThroughputChart";
-import UserSystem3DCore from "@/components/UserSystem3DCore";
-import { fetchHealthStatus, fetchSystemProfile } from "@/lib/api";
+import { fetchHealthStatus } from "@/lib/api";
 import { SEVERITY_CONFIG, SEVERITY_ORDER } from "@/lib/severity";
 import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
 import { useNidsStore } from "@/store/useNidsStore";
@@ -56,18 +55,12 @@ export default function LiveMonitorScreen() {
   const disconnectWebSocket = useNidsStore((s) => s.disconnectWebSocket);
   const setCaptureMode = useNidsStore((s) => s.setCaptureMode);
   const clearStoredAlerts = useNidsStore((s) => s.clearStoredAlerts);
+  const setPreviewStatusMode = useNidsStore((s) => s.setPreviewStatusMode);
 
   const healthQuery = useQuery({
     queryKey: ["live-monitor-health"],
     queryFn: fetchHealthStatus,
     refetchInterval: 10000,
-    enabled: isFocused,
-  });
-
-  const systemProfileQuery = useQuery({
-    queryKey: ["user-system-profile"],
-    queryFn: fetchSystemProfile,
-    refetchInterval: 30000,
     enabled: isFocused,
   });
 
@@ -255,36 +248,63 @@ export default function LiveMonitorScreen() {
           </View>
         </View>
 
-        {/* Integrated Expandable Diagnostics Strip */}
+        {/* Integrated Expandable Diagnostics Strip + Site Status Previews */}
         {showSystemDrawer ? (
-          <View className="flex-row flex-wrap items-center justify-between gap-2.5 border-t border-[#334155] bg-[#060912]/90 px-4 py-2.5">
-            <View className="flex-row flex-wrap items-center gap-2">
-              <Cpu size={15} color="#67E8F9" />
-              <Text className="text-xs font-bold text-[#F8FAFC]">
-                Runtime Telemetry:
-              </Text>
-              <Text className="font-mono text-xs font-bold text-[#6EE7B7]">
-                {healthQuery.data?.models_loaded ? "4 Models Armed" : "Checking Models"}
-              </Text>
-              <Text className="font-mono text-xs text-[#CBD5E1]">
-                · Engine: {(healthQuery.data?.mode ?? captureMode).toUpperCase()} · {alerts.length} alerts in buffer
-              </Text>
+          <View className="gap-2.5 border-t border-[#334155] bg-[#060912]/90 px-4 py-3">
+            <View className="flex-row flex-wrap items-center justify-between gap-2.5">
+              <View className="flex-row flex-wrap items-center gap-2">
+                <Cpu size={15} color="#67E8F9" />
+                <Text className="text-xs font-bold text-[#F8FAFC]">
+                  Runtime Telemetry:
+                </Text>
+                <Text className="font-mono text-xs font-bold text-[#6EE7B7]">
+                  {healthQuery.data?.models_loaded ? "4 Models Armed" : "Checking Models"}
+                </Text>
+                <Text className="font-mono text-xs text-[#CBD5E1]">
+                  · Engine: {(healthQuery.data?.mode ?? captureMode).toUpperCase()} · {alerts.length} alerts in buffer
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  void hydrateInitial();
+                  void healthQuery.refetch();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Sync dashboard state with FastAPI backend"
+                style={SURFACE_NESTED_STYLE}
+                className="min-h-[32px] flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1"
+              >
+                <RefreshCw size={12} color="#67E8F9" />
+                <Text className="text-xs font-bold text-[#67E8F9]">
+                  Sync Now
+                </Text>
+              </Pressable>
             </View>
-            <Pressable
-              onPress={() => {
-                void hydrateInitial();
-                void healthQuery.refetch();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Sync dashboard state with FastAPI backend"
-              style={SURFACE_NESTED_STYLE}
-              className="min-h-[32px] flex-row items-center gap-1.5 rounded-lg border px-2.5 py-1"
-            >
-              <RefreshCw size={12} color="#67E8F9" />
-              <Text className="text-xs font-bold text-[#67E8F9]">
-                Sync Now
+
+            <View className="flex-row flex-wrap items-center gap-2 border-t border-[#1E293B] pt-2.5">
+              <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
+                Test Full-Site Status Screens:
               </Text>
-            </Pressable>
+              {([
+                { id: "offline", label: "Offline" },
+                { id: "maintenance", label: "Maintenance" },
+                { id: "degraded", label: "Degraded" },
+                { id: "critical_error", label: "Critical Error" },
+              ] as const).map((item) => (
+                <Pressable
+                  key={item.id}
+                  onPress={() => setPreviewStatusMode(item.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Preview full-site ${item.label} status screen`}
+                  style={SURFACE_NESTED_STYLE}
+                  className="rounded-lg border px-2.5 py-1"
+                >
+                  <Text className="text-xs font-bold text-[#67E8F9]">
+                    {item.label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
           </View>
         ) : null}
       </View>
@@ -321,23 +341,6 @@ export default function LiveMonitorScreen() {
           </Pressable>
         </View>
       ) : null}
-
-      {/* Interactive 3D User System Core & Unique System-State Visualizer */}
-      <UserSystem3DCore
-        systemProfile={systemProfileQuery.data ?? null}
-        health={healthQuery.data ?? null}
-        connectionStatus={connectionStatus}
-        alerts={alerts}
-        stats={stats}
-        isFocused={isFocused}
-        onReconnect={() => {
-          void hydrateInitial();
-          void healthQuery.refetch();
-          void systemProfileQuery.refetch();
-          connectWebSocket();
-        }}
-        onSelectAlert={setSelectedAlert}
-      />
 
       {/* Unified Telemetry KPI Ribbon + Severity Spectrum */}
       <SeverityCards

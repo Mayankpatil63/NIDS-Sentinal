@@ -1,7 +1,7 @@
 import "../../global.css";
 import React, { Component, useState } from "react";
-import { Platform, ScrollView, Text, View } from "react-native";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Platform, View } from "react-native";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Activity, Database, Workflow } from "lucide-react-native";
@@ -10,7 +10,12 @@ import {
   initialWindowMetrics,
 } from "react-native-safe-area-context";
 import GradientASCII from "@/components/GradientASCII";
-import GlitchText from "@/components/GlitchText";
+import {
+  SystemStatusScreen,
+  type SystemSiteStatus,
+} from "@/components/SystemStatusScreen";
+import { fetchHealthStatus } from "@/lib/api";
+import { useNidsStore } from "@/store/useNidsStore";
 
 class RootErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -25,55 +30,83 @@ class RootErrorBoundary extends Component<
   render() {
     if (this.state.error) {
       return (
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: "#090D16",
-            padding: 24,
-            justifyContent: "center",
+        <SystemStatusScreen
+          status="critical_error"
+          detailMessage={this.state.error.message}
+          errorStack={this.state.error.stack ?? null}
+          onRetry={() => {
+            this.setState({ error: null });
           }}
-        >
-          <View
-            style={{
-              backgroundColor: "#111827",
-              borderColor: "#EF4444",
-              borderWidth: 1,
-              borderRadius: 12,
-              padding: 16,
-              maxWidth: 720,
-              alignSelf: "center",
-              width: "100%",
-            }}
-          >
-            <GlitchText
-              mode="slices"
-              trigger="always"
-              speed={0.8}
-              intensity={0.5}
-              offset={6}
-              fontSize={16}
-              fontWeight={700}
-              color="#FCA5A5"
-              shadowColors={["#ef4444", "#06b6d4"]}
-            >
-              NIDS Sentinel UI Runtime Error
-            </GlitchText>
-            <ScrollView style={{ maxHeight: 300, marginTop: 10 }}>
-              <Text style={{ color: "#F9FAFB", fontSize: 13 }}>
-                {this.state.error.message}
-              </Text>
-              {this.state.error.stack ? (
-                <Text style={{ color: "#9CA3AF", fontSize: 11, marginTop: 8 }}>
-                  {this.state.error.stack}
-                </Text>
-              ) : null}
-            </ScrollView>
-          </View>
-        </View>
+        />
       );
     }
     return this.props.children;
   }
+}
+
+function SiteWideStatusGuard() {
+  const previewStatusMode = useNidsStore((s) => s.previewStatusMode);
+  const setPreviewStatusMode = useNidsStore((s) => s.setPreviewStatusMode);
+  const [degradedAcked, setDegradedAcked] = useState(false);
+
+  const healthQuery = useQuery({
+    queryKey: ["sitewide-system-health"],
+    queryFn: fetchHealthStatus,
+    refetchInterval: 6000,
+    retry: 1,
+  });
+
+  if (previewStatusMode) {
+    return (
+      <SystemStatusScreen
+        status={previewStatusMode}
+        isPreview={true}
+        detailMessage={`Simulated site-wide outage preview (${previewStatusMode}).`}
+        onRetry={() => void healthQuery.refetch()}
+        onAcknowledgeDegraded={() => setPreviewStatusMode(null)}
+        onExitPreview={() => setPreviewStatusMode(null)}
+      />
+    );
+  }
+
+  let liveStatus: SystemSiteStatus | null = null;
+  let detailMsg: string | null = null;
+
+  if (healthQuery.isError) {
+    liveStatus = "offline";
+    detailMsg =
+      healthQuery.error instanceof Error
+        ? healthQuery.error.message
+        : "Cannot reach NIDS Sentinel FastAPI backend.";
+  } else if (healthQuery.data) {
+    const raw = (healthQuery.data.status || "").toLowerCase();
+    if (raw === "maintenance") {
+      liveStatus = "maintenance";
+      detailMsg = healthQuery.data.fallback_reason ?? "Scheduled maintenance active.";
+    } else if (raw === "critical_error") {
+      liveStatus = "critical_error";
+      detailMsg = healthQuery.data.fallback_reason ?? "Critical backend fault.";
+    } else if ((raw === "degraded" || !healthQuery.data.models_loaded) && !degradedAcked) {
+      liveStatus = "degraded";
+      detailMsg =
+        healthQuery.data.fallback_reason ??
+        "ML/DL ensemble artifacts are not fully loaded; capture degraded.";
+    }
+  }
+
+  if (!liveStatus) return null;
+
+  return (
+    <SystemStatusScreen
+      status={liveStatus}
+      detailMessage={detailMsg}
+      onRetry={() => {
+        setDegradedAcked(false);
+        void healthQuery.refetch();
+      }}
+      onAcknowledgeDegraded={() => setDegradedAcked(true)}
+    />
+  );
 }
 
 export default function RootLayout() {
@@ -137,6 +170,7 @@ export default function RootLayout() {
         <View style={{ flex: 1, zIndex: 1, backgroundColor: "transparent" }}>
           <QueryClientProvider client={queryClient}>
             <StatusBar style="light" backgroundColor="#020306" />
+            <SiteWideStatusGuard />
             <Tabs
               screenOptions={({ navigation }) => ({
                 headerShown: false,

@@ -15,11 +15,19 @@ from starlette.applications import Starlette
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, Response
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Mount, Route
 from starlette.staticfiles import StaticFiles
 
-DIST_DIR = (Path(__file__).resolve().parent / "dist").resolve()
+APP_DIR = Path(__file__).resolve().parent
+DIST_DIR = (APP_DIR / "dist").resolve()
+STATUS_ASSETS_DIR = (APP_DIR / "src" / "assets" / "images").resolve()
+ALLOWED_STATUS_IMAGES = {
+    "offline": "status_offline.jpg",
+    "maintenance": "status_maintenance.jpg",
+    "degraded": "status_degraded.jpg",
+    "critical_error": "status_critical_error.jpg",
+}
 API_ORIGIN = os.getenv("NIDS_API_ORIGIN", "http://127.0.0.1:8005").rstrip("/")
 
 CSP_HEADER = (
@@ -49,11 +57,67 @@ def _fetch_live_backend_health() -> dict[str, object]:
     return {"status": "offline", "mode": "idle", "models_loaded": False}
 
 
+def _render_standalone_status_page(status_key: str, reason: str) -> Response:
+    """Serve a unique full-site visual page when the web app or bundle is down/in maintenance."""
+    img_name = ALLOWED_STATUS_IMAGES.get(status_key, "status_offline.jpg")
+    titles = {
+        "offline": "NIDS SENTINEL · SYSTEM OFFLINE",
+        "maintenance": "NIDS SENTINEL · MAINTENANCE ACTIVE",
+        "degraded": "NIDS SENTINEL · SUBSYSTEM DEGRADED",
+        "critical_error": "NIDS SENTINEL · CRITICAL FAULT",
+    }
+    heading = escape(titles.get(status_key, titles["offline"]))
+    safe_reason = escape(reason)
+    html = f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{heading}</title>
+  <style>
+    * {{ box-sizing: border-box; }}
+    html, body {{ margin: 0; height: 100%; background: #020306; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }}
+    .bg {{ position: fixed; inset: 0; background: url('/status-assets/{img_name}') center/cover no-repeat; opacity: 0.78; }}
+    .scrim {{ position: fixed; inset: 0; background: radial-gradient(circle at center, rgba(2,3,6,0.35), rgba(2,3,6,0.92)); display: flex; align-items: center; justify-content: center; padding: 24px; }}
+    .card {{ max-width: 640px; width: 100%; background: rgba(8,12,22,0.88); backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.16); border-radius: 20px; padding: 32px; box-shadow: 0 24px 60px rgba(0,0,0,0.72); }}
+    h1 {{ margin: 0 0 12px; font-size: 26px; letter-spacing: 0.04em; }}
+    p {{ margin: 0 0 18px; color: #cbd5e1; line-height: 1.55; font-size: 15px; }}
+    .btn {{ display: inline-block; padding: 10px 18px; border-radius: 10px; border: 1px solid #22d3ee; background: rgba(6,182,212,0.18); color: #67e8f9; text-decoration: none; font-weight: 700; font-size: 13px; }}
+  </style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="scrim">
+    <div class="card">
+      <h1>{heading}</h1>
+      <p>{safe_reason}</p>
+      <a class="btn" href="/">Retry Connection</a>
+    </div>
+  </div>
+</body>
+</html>"""
+    return HTMLResponse(
+        content=html,
+        status_code=503,
+        headers={"Cache-Control": "no-store", "X-Render-Mode": "dynamic-status"},
+    )
+
+
 def _render_dynamic_shell(request_path: str) -> Response:
     """Render dynamic HTML per request with live backend runtime metadata."""
+    site_override = os.getenv("NIDS_SITE_STATUS", "").strip().lower()
+    if site_override in ALLOWED_STATUS_IMAGES:
+        return _render_standalone_status_page(
+            site_override,
+            f"Site status override active: {site_override}. Live traffic telemetry resumes once cleared.",
+        )
+
     index_path = DIST_DIR / "index.html"
     if not index_path.is_file():
-        return Response("Web bundle not built. Run expo export first.", status_code=503)
+        return _render_standalone_status_page(
+            "maintenance",
+            "Frontend web bundle is currently rebuilding or unavailable.",
+        )
 
     html = index_path.read_text(encoding="utf-8")
     health = _fetch_live_backend_health()
@@ -86,6 +150,17 @@ async def favicon(_request: Request) -> Response:
     return Response(status_code=204)
 
 
+async def status_asset(request: Request) -> Response:
+    """Serve allowlisted unique status backdrop artwork safely."""
+    filename = request.path_params.get("filename", "")
+    if filename not in ALLOWED_STATUS_IMAGES.values():
+        return Response(status_code=404)
+    target = (STATUS_ASSETS_DIR / filename).resolve()
+    if target.parent != STATUS_ASSETS_DIR or not target.is_file():
+        return Response(status_code=404)
+    return FileResponse(target, media_type="image/jpeg")
+
+
 async def runtime_status(_request: Request) -> JSONResponse:
     """Expose live dynamic server + backend runtime state."""
     health = _fetch_live_backend_health()
@@ -115,6 +190,7 @@ async def spa_fallback(request: Request, _exc: Exception) -> Response:
 routes = [
     Route("/favicon.ico", favicon, methods=["GET"]),
     Route("/runtime-status.json", runtime_status, methods=["GET"]),
+    Route("/status-assets/{filename:str}", status_asset, methods=["GET"]),
     Route("/", dynamic_page, methods=["GET", "HEAD"]),
     Route("/index.html", dynamic_page, methods=["GET", "HEAD"]),
     Mount("/", app=StaticFiles(directory=DIST_DIR, html=False), name="dist-assets"),

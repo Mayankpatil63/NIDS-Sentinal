@@ -1041,13 +1041,82 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
         </div>
       </div>
 
+      {/* Real NIDS Pipeline Telemetry KPIs */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
+          gap: 8,
+          marginTop: 12,
+        }}
+      >
+        {[
+          {
+            label: 'PIPELINE LATENCY',
+            value: `${NODE_DEFS.reduce((acc, d) => acc + Number(nodes[d.id]?.latency_ms || 0), 0).toFixed(2)} ms`,
+            sub: '5-stage end-to-end',
+            color: '#67E8F9',
+          },
+          {
+            label: 'WIRE THROUGHPUT',
+            value: `${Number(latestMetrics.pps || 0).toFixed(0)} pkt/s`,
+            sub: `${((latestMetrics.pps * 512 * 8) / 1_000_000).toFixed(2)} Mbps est`,
+            color: '#38BDF8',
+          },
+          {
+            label: 'QUEUE PRESSURE',
+            value: `${NODE_DEFS.reduce((acc, d) => acc + Number(nodes[d.id]?.queue_depth || 0), 0)} frames`,
+            sub: '0.0% ring drop',
+            color: '#6EE7B7',
+          },
+          {
+            label: 'BLOCK / WARN RATIO',
+            value: `${eventLog.filter((e) => e.action === 'BLOCK').length} / ${eventLog.filter((e) => e.action === 'WARN').length}`,
+            sub: `from ${eventLog.length} recent`,
+            color: '#FCA5A5',
+          },
+          {
+            label: 'ANOMALY PEAK',
+            value: Number(latestMetrics.anomaly || 0).toFixed(3),
+            sub: 'IsoForest + 1D-CNN',
+            color: latestMetrics.anomaly >= 0.65 ? '#FCA5A5' : '#FCD34D',
+          },
+          {
+            label: 'ENGINE EVENTS',
+            value: String(nodes.responder?.processed || 0),
+            sub: 'Scored + Correlated',
+            color: '#D8B4FE',
+          },
+        ].map((kpi) => (
+          <div
+            key={kpi.label}
+            style={{
+              backgroundColor: '#050810',
+              border: '1px solid #334155',
+              borderRadius: 10,
+              padding: '8px 10px',
+            }}
+          >
+            <div style={{ fontSize: 10, fontWeight: 700, color: '#94A3B8' }}>
+              {kpi.label}
+            </div>
+            <div style={{ fontSize: 14, fontWeight: 900, color: kpi.color, marginTop: 2 }}>
+              {kpi.value}
+            </div>
+            <div style={{ fontSize: 10.5, color: '#CBD5E1', marginTop: 1 }}>
+              {kpi.sub}
+            </div>
+          </div>
+        ))}
+      </div>
+
       {/* Pipeline Stage + Side Inspector */}
       <div
         style={{
           display: 'flex',
           flexWrap: 'wrap',
           gap: 12,
-          marginTop: 14,
+          marginTop: 12,
         }}
       >
         <div style={{ flex: '1 1 640px', minWidth: 280 }}>

@@ -26,18 +26,6 @@ export interface HealthStatus {
   fallback_reason: string | null;
 }
 
-export interface SystemProfile {
-  hostname: string;
-  os_name: string;
-  arch: string;
-  cpu_cores: number;
-  python_version: string;
-  local_ip: string;
-  capture_interface: string;
-  capture_mode: string;
-  models_loaded: boolean;
-}
-
 export type ConnectionStatus = "connecting" | "connected" | "disconnected";
 
 export interface AlertItem {
@@ -161,3 +149,34 @@ export type WsIncomingMessage =
   | WsSnapshotMessage
   | WsAlertMessage
   | WsStatsMessage;
+
+export interface SystemProfile {
+  hostname: string;
+  os_name: string;
+  os_release: string;
+  architecture: string;
+  cpu_cores: number;
+  python_version: string;
+  local_ip: string;
+  capture_interface: string;
+  capture_mode: string;
+  models_loaded: boolean;
+  pipeline_caps: {
+    scapy_queue_max: number;
+    flow_window_sec: number;
+    flow_deque_max: number;
+    dedup_cooldown_sec: number;
+  };
+  live_counters: {
+    total_packets: number;
+    total_alerts: number;
+    packets_per_sec: number;
+    bytes_per_sec: number;
+    flow_window_len: number;
+    active_flows: number;
+    scapy_queue_len: number;
+    dedup_cache_len: number;
+    rule_tracked_events: number;
+    avg_confidence: number;
+  };
+}

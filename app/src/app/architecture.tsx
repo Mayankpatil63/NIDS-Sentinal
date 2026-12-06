@@ -45,7 +45,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import ArchitectureLiveVisualizer from "@/components/ArchitectureLiveVisualizer";
 import ElectricLogo from "@/components/ElectricLogo";
 import GlitchText from "@/components/GlitchText";
-import { SystemStateCard } from "@/components/SystemStateCard";
+import SystemCore3D from "@/components/SystemCore3D";
 import { fetchHealthStatus, fetchModelMetrics } from "@/lib/api";
 import { formatCompactNumber, formatPercent } from "@/lib/format";
 import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
@@ -627,19 +627,12 @@ export default function ArchitectureScreen() {
           ) : null}
         </View>
 
-        {hasSystemIssue ? (
-          <SystemStateCard
-            state={health?.status === "maintenance" ? "maintenance" : "offline"}
-            onRetry={() => {
-              void healthQuery.refetch();
-              void metricsQuery.refetch();
-            }}
-          />
-        ) : null}
+        {/* Start of Architecture: Interactive 3D User Host Holographic Core & Live Damage Topology */}
+        <SystemCore3D isActive={isFocused} metrics={metrics} />
 
         {/* Interactive Visual Hero Banner Artwork Card */}
         <View
-          className="overflow-hidden rounded-2xl border border-[#06B6D4]/30"
+          className="soc-glass soc-card-3d overflow-hidden rounded-2xl border border-[#06B6D4]/30"
           style={{
             height: isWide ? 245 : 210,
             backgroundColor: "#03050B",

@@ -23,7 +23,6 @@ from backend.api.validation import (
     ValidationError,
     sanitize_csv_cell,
     sanitize_search_query,
-    sanitize_text_output,
     validate_dataset_upload,
     validate_interface_name,
     validate_severity_param,
@@ -79,8 +78,16 @@ class TelemetryCommand(BaseModel):
 @router.get("/api/health")
 async def get_health() -> dict[str, Any]:
     """Return service health, active capture mode, and model readiness."""
+    override = os.getenv("NIDS_SYSTEM_STATUS", "").strip().lower()
+    if override in ("maintenance", "degraded", "critical_error"):
+        computed_status = override
+    elif not runtime.ml_engine.is_loaded or runtime.fallback_reason:
+        computed_status = "degraded"
+    else:
+        computed_status = "ok"
+
     return {
-        "status": "ok",
+        "status": computed_status,
         "mode": runtime.mode,
         "scenario": runtime.scenario,
         "models_loaded": runtime.ml_engine.is_loaded,
@@ -89,31 +96,59 @@ async def get_health() -> dict[str, Any]:
 
 
 def _resolve_local_ip() -> str:
-    """Safely inspect the primary local host IPv4 address without transmitting traffic."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    """Resolve the active local host IPv4 address without emitting outbound traffic."""
     try:
-        sock.connect(("10.255.255.255", 1))
-        return sock.getsockname()[0]
+        hostname = socket.gethostname()
+        ip = socket.gethostbyname(hostname)
+        if ip and not ip.startswith("127."):
+            return ip
     except OSError:
-        return "127.0.0.1"
-    finally:
-        sock.close()
+        pass
+    return "127.0.0.1"
 
 
 @router.get("/api/system/profile")
 async def get_system_profile() -> dict[str, Any]:
-    """Return sanitized metadata describing the user's particular host system."""
-    raw_iface = getattr(runtime.sniffer, "interface", None) or "default"
+    """Return live host system specifications and real-time NIDS internal telemetry."""
+    stat = runtime.current_stat or {}
+    rule_events = (
+        sum(len(v) for v in runtime.rule_engine._port_history.values())
+        + sum(len(v) for v in runtime.rule_engine._syn_by_src.values())
+        + sum(len(v) for v in runtime.rule_engine._icmp_history.values())
+    )
+    active_iface = runtime.sniffer.interface or "auto/default"
+    queue_len = runtime.sniffer._queue.qsize()
+
     return {
-        "hostname": sanitize_text_output(platform.node() or "local-workstation", max_len=64),
-        "os_name": sanitize_text_output(f"{platform.system()} {platform.release()}".strip(), max_len=64),
-        "arch": sanitize_text_output(platform.machine() or "x86_64", max_len=32),
-        "cpu_cores": int(os.cpu_count() or 1),
-        "python_version": sanitize_text_output(platform.python_version(), max_len=24),
-        "local_ip": sanitize_text_output(_resolve_local_ip(), max_len=45),
-        "capture_interface": sanitize_text_output(str(raw_iface), max_len=64),
-        "capture_mode": sanitize_text_output(runtime.mode, max_len=24),
-        "models_loaded": bool(runtime.ml_engine.is_loaded),
+        "hostname": socket.gethostname(),
+        "os_name": platform.system(),
+        "os_release": platform.release(),
+        "architecture": platform.machine(),
+        "cpu_cores": os.cpu_count() or 1,
+        "python_version": platform.python_version(),
+        "local_ip": _resolve_local_ip(),
+        "capture_interface": str(active_iface),
+        "capture_mode": runtime.mode,
+        "models_loaded": runtime.ml_engine.is_loaded,
+        "pipeline_caps": {
+            "scapy_queue_max": int(runtime.sniffer._queue.maxsize or 2000),
+            "flow_window_sec": float(runtime.flow_extractor.window_seconds),
+            "flow_deque_max": int(runtime.flow_extractor.max_events),
+            "dedup_cooldown_sec": float(runtime.correlator.cooldown_seconds),
+        },
+        "live_counters": {
+            "total_packets": int(runtime.total_packets),
+            "total_alerts": int(runtime.total_alerts),
+            "packets_per_sec": float(stat.get("packets_per_sec", 0.0)),
+            "bytes_per_sec": float(stat.get("bytes_per_sec", 0.0)),
+            "flow_window_len": int(len(runtime.flow_extractor._window)),
+            "active_flows": int(len(runtime.flow_extractor._flows)),
+            "scapy_queue_len": int(queue_len),
+            "dedup_cache_len": int(len(runtime.correlator._dedup_cache)),
+            "rule_tracked_events": int(rule_events),
+            "avg_confidence": float(stat.get("avg_model_confidence", 0.0)),
+        },
+        "telemetry_nodes": {k: dict(v) for k, v in runtime._telemetry_nodes.items()},
     }
 
 
