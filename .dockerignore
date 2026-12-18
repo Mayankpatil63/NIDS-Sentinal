@@ -1,0 +1,13 @@
+.git
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+*.db
+*.sqlite
+app/node_modules
+app/dist
+app/.expo
+.venv
+backend/.venv
+backend/ml/data/uploads

@@ -10,10 +10,10 @@ from typing import Any
 ALLOWED_SEVERITIES: frozenset[str] = frozenset({"CRITICAL", "HIGH", "MEDIUM", "LOW"})
 ALLOWED_CAPTURE_MODES: frozenset[str] = frozenset({"live", "idle", "simulator"})
 ALLOWED_SCENARIOS: frozenset[str] = frozenset(
-    {"normal", "syn_flood", "port_scan", "icmp_sweep", "sqli", "mixed", "stop"}
+    {"normal", "syn_flood", "port_scan", "icmp_sweep", "sqli", "brute_force", "mixed", "stop"}
 )
 ALLOWED_TELEMETRY_SCENARIOS: frozenset[str] = frozenset(
-    {"normal", "syn_flood", "port_scan", "icmp_sweep", "sqli"}
+    {"normal", "syn_flood", "port_scan", "icmp_sweep", "sqli", "brute_force"}
 )
 ALLOWED_DATASET_EXTENSIONS: frozenset[str] = frozenset({".csv", ".txt"})
 
@@ -22,11 +22,20 @@ MAX_INTERFACE_LENGTH = 64
 MAX_WS_FRAME_BYTES = 2048
 MAX_DATASET_FILE_BYTES = 100 * 1024 * 1024
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+MAX_PCAP_BYTES = 25 * 1024 * 1024
 
 _CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _ALL_CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f]")
-_INTERFACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\- ]{0,63}$")
+_INTERFACE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-* ]{0,63}$")
 _SAFE_UPLOAD_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,63}\.(csv|txt)$", re.IGNORECASE)
+_SAFE_PCAP_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,63}\.(pcap|pcapng)$", re.IGNORECASE)
+_PCAP_MAGIC_PREFIXES: tuple[bytes, ...] = (
+    b"\xd4\xc3\xb2\xa1",
+    b"\xa1\xb2\xc3\xd4",
+    b"\x4d\x3c\xb2\xa1",
+    b"\xa1\xb2\x3c\x4d",
+    b"\x0a\x0d\x0d\x0a",
+)
 _SCRIPT_MARKER_RE = re.compile(
     r"(<\s*script\b|</\s*script\b|javascript\s*:|vbscript\s*:|<\s*iframe\b|\bon(?:error|load|click|mouseover)\s*=|<\?php)",
     re.IGNORECASE,
@@ -105,7 +114,7 @@ def validate_interface_name(value: str | None) -> str | None:
         return None
     if len(cleaned) > MAX_INTERFACE_LENGTH or ".." in cleaned or not _INTERFACE_RE.match(cleaned):
         raise ValidationError(
-            "Invalid network interface name; only alphanumeric, space, '.', '_', '-' allowed."
+            "Invalid network interface name; only alphanumeric, space, '.', '_', '-', '*' allowed."
         )
     return cleaned
 
@@ -214,5 +223,57 @@ def validate_dataset_upload(
     lines = [ln for ln in decoded.splitlines() if ln.strip()]
     if len(lines) < 2 or "," not in lines[0]:
         raise ValidationError("Uploaded file must contain a CSV header and at least one data row.")
+
+    return cleaned_name, content
+
+
+_SENSOR_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-]{0,63}$")
+
+
+def validate_sensor_id(value: str | None) -> str | None:
+    """Validate a remote sensor identifier against a strict safe allowlist."""
+    if value is None:
+        return None
+    cleaned = reject_control_chars(value.strip(), "sensor_id")
+    if not cleaned:
+        return None
+    if not _SENSOR_ID_RE.match(cleaned) or ".." in cleaned:
+        raise ValidationError(
+            "Invalid sensor_id; allowed characters are letters, digits, '.', '_', and '-'."
+        )
+    return cleaned
+
+
+def validate_pcap_upload(
+    filename: str | None,
+    content: bytes,
+    max_bytes: int = MAX_PCAP_BYTES,
+) -> tuple[str, bytes]:
+    """Validate uploaded .pcap / .pcapng file name, size, and magic header."""
+    if not filename or not filename.strip():
+        raise ValidationError("PCAP filename is required.")
+
+    cleaned_name = reject_control_chars(os.path.basename(filename.strip()), "filename")
+    if (
+        not cleaned_name
+        or cleaned_name != filename.strip()
+        or ".." in cleaned_name
+        or "/" in filename
+        or "\\" in filename
+        or _DANGEROUS_DOUBLE_EXT_RE.search(cleaned_name)
+        or not _SAFE_PCAP_NAME_RE.match(cleaned_name)
+    ):
+        raise ValidationError(
+            "Unsafe PCAP filename; must be a clean .pcap or .pcapng basename without traversal."
+        )
+
+    if not content:
+        raise ValidationError("Uploaded PCAP file cannot be empty.")
+    if len(content) > max_bytes:
+        raise ValidationError(f"Uploaded PCAP exceeds maximum size of {max_bytes} bytes.")
+    if len(content) < 24 or any(content.startswith(magic) for magic in _BINARY_MAGIC_PREFIXES):
+        raise ValidationError("Invalid or executable binary payload rejected.")
+    if not any(content.startswith(magic) for magic in _PCAP_MAGIC_PREFIXES):
+        raise ValidationError("Unrecognized PCAP/PCAPNG magic header.")
 
     return cleaned_name, content

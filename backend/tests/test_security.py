@@ -108,3 +108,411 @@ def test_api_rejects_invalid_types_sqli_xss_command_injection_and_unsafe_uploads
             ws.send_json({"action": "exec", "scenario": "rm -rf", "extra": 1})
             err = ws.receive_json()
             assert err["type"] == "telemetry_error"
+
+
+def test_auth_rbac_rate_limit_and_live_capture_policy(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.api.rate_limit import rate_limiter
+
+    rate_limiter.reset()
+    db_file = tmp_path / "auth_sec_test.db"
+    monkeypatch.setenv("NIDS_DB_URL", f"sqlite+aiosqlite:///{db_file.as_posix()}")
+    monkeypatch.setenv("NIDS_AUTH_ENABLED", "true")
+    monkeypatch.setenv("NIDS_ALLOW_PUBLIC_VIEWER", "true")
+    monkeypatch.setenv("NIDS_ALLOW_LIVE_CAPTURE", "false")
+    monkeypatch.setenv("NIDS_ADMIN_USERNAME", "soc_admin")
+    monkeypatch.setenv("NIDS_ADMIN_PASSWORD", "super-secret-admin-pw")
+    monkeypatch.setenv("NIDS_VIEWER_USERNAME", "soc_viewer")
+    monkeypatch.setenv("NIDS_VIEWER_PASSWORD", "super-secret-viewer-pw")
+    monkeypatch.setenv("NIDS_JWT_SECRET", "unit-test-hmac-secret-123456")
+
+    with TestClient(app) as client:
+        # Health remains reachable for probes and reports policy flags
+        health = client.get("/api/health")
+        assert health.status_code == 200
+        h_body = health.json()
+        assert h_body["auth_enabled"] is True
+        assert h_body["allow_public_viewer"] is True
+        assert h_body["allow_live_capture"] is False
+
+        # Public viewer can read alerts & redacted profile, but cannot mutate
+        assert client.get("/api/alerts").status_code == 200
+        prof = client.get("/api/system/profile")
+        assert prof.status_code == 200
+        assert prof.json()["hostname"] == "redacted"
+        assert prof.json()["local_ip"] == "0.0.0.0"
+
+        assert client.delete("/api/alerts").status_code == 401
+        assert client.post("/api/simulate", json={"scenario": "normal"}).status_code == 401
+
+        # Viewer login succeeds with viewer role, still forbidden on admin routes (403)
+        v_login = client.post(
+            "/api/auth/login",
+            json={"username": "soc_viewer", "password": "super-secret-viewer-pw"},
+        )
+        assert v_login.status_code == 200
+        v_token = v_login.json()["access_token"]
+        assert v_login.json()["role"] == "viewer"
+        assert (
+            client.delete(
+                "/api/alerts",
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/allowlist",
+                json={"src_ip": "10.0.0.50", "reason": "viewer attempt"},
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.patch(
+                "/api/alerts/nonexistent/status",
+                json={"status": "FALSE_POSITIVE"},
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/models/retrain",
+                json={"filename": None},
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/capture/pcap",
+                files={"file": ("trace.pcap", b"\xd4\xc3\xb2\xa1" + b"\x00" * 32, "application/octet-stream")},
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/ingest/events",
+                json={
+                    "sensor_id": "sensor-dmz-01",
+                    "events": [
+                        {
+                            "src_ip": "10.0.0.5",
+                            "dst_ip": "10.0.1.10",
+                            "protocol": "tcp",
+                        }
+                    ],
+                },
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/models/retrain",
+                json={"filename": None},
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/capture/pcap",
+                files={"file": ("trace.pcap", b"\xd4\xc3\xb2\xa1" + b"\x00" * 32, "application/octet-stream")},
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+
+        # Viewer WS /ws/telemetry cannot inject telemetry bursts (including brute_force)
+        with client.websocket_connect(f"/ws/telemetry?token={v_token}") as ws:
+            _ = ws.receive_json()
+            ws.send_json({"action": "inject", "scenario": "brute_force"})
+            err = ws.receive_json()
+            assert err["type"] == "telemetry_error"
+            assert "Admin role required" in err["detail"]
+
+        # Viewer cannot tune rule thresholds or switch NIC capture interface
+        assert (
+            client.patch(
+                "/api/rules/thresholds",
+                json={"port_scan_threshold": 5},
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/capture/mode",
+                json={"mode": "live", "interface": "Ethernet"},
+                headers={"Authorization": f"Bearer {v_token}"},
+            ).status_code
+            == 403
+        )
+
+        # Admin login succeeds, unlocks admin routes & full system profile
+        a_login = client.post(
+            "/api/auth/login",
+            json={"username": "soc_admin", "password": "super-secret-admin-pw"},
+        )
+        assert a_login.status_code == 200
+        a_token = a_login.json()["access_token"]
+        admin_headers = {"Authorization": f"Bearer {a_token}"}
+
+        admin_prof = client.get("/api/system/profile", headers=admin_headers)
+        assert admin_prof.status_code == 200
+        assert admin_prof.json()["hostname"] != "redacted"
+
+        # Live capture disabled by policy
+        live_res = client.post(
+            "/api/capture/mode",
+            json={"mode": "live"},
+            headers=admin_headers,
+        )
+        assert live_res.status_code == 400
+
+        # Invalid allowlist IP/port and alert status payloads rejected with 422
+        assert (
+            client.post(
+                "/api/allowlist",
+                json={"src_ip": "not-an-ip", "reason": "bad ip"},
+                headers=admin_headers,
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/api/allowlist",
+                json={"src_ip": "10.0.0.5", "dst_port": 70000, "reason": "bad port"},
+                headers=admin_headers,
+            ).status_code
+            == 422
+        )
+        assert (
+            client.patch(
+                "/api/alerts/some-id/status",
+                json={"status": "INVALID_STATE"},
+                headers=admin_headers,
+            ).status_code
+            == 422
+        )
+        assert (
+            client.patch(
+                "/api/rules/thresholds",
+                json={"port_scan_threshold": -1},
+                headers=admin_headers,
+            ).status_code
+            == 422
+        )
+
+        # Remote sensor ingest validation (401 unauthenticated, 422 invalid IP / sensor_id / oversized batch)
+        sample_ev = {"src_ip": "10.0.0.5", "dst_ip": "10.0.1.10", "protocol": "tcp"}
+        assert (
+            client.post(
+                "/api/ingest/events",
+                json={"sensor_id": "sensor-dmz-01", "events": [sample_ev]},
+            ).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                "/api/ingest/events",
+                json={"sensor_id": "../bad-sensor", "events": [sample_ev]},
+                headers=admin_headers,
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/api/ingest/events",
+                json={
+                    "sensor_id": "sensor-dmz-01",
+                    "events": [{"src_ip": "not-an-ip", "dst_ip": "10.0.1.10", "protocol": "tcp"}],
+                },
+                headers=admin_headers,
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/api/ingest/events",
+                json={"sensor_id": "sensor-dmz-01", "events": [sample_ev] * 501},
+                headers=admin_headers,
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "/api/models/retrain",
+                json={"filename": "../../etc/passwd"},
+            ).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                "/api/models/retrain",
+                json={"filename": "../../etc/passwd"},
+                headers=admin_headers,
+            ).status_code
+            == 400
+        )
+
+        # Reject invalid/executable PCAP uploads & SSRF loopback webhook URLs
+        assert (
+            client.post(
+                "/api/capture/pcap",
+                files={"file": ("evil.exe.pcap", b"MZ\x90\x00" + b"\x00" * 32, "application/octet-stream")},
+                headers=admin_headers,
+            ).status_code
+            == 400
+        )
+        assert (
+            client.post(
+                "/api/capture/pcap",
+                files={"file": ("bad.pcap", b"NOT_A_PCAP_FILE_HEADER_BYTES", "application/octet-stream")},
+                headers=admin_headers,
+            ).status_code
+            == 400
+        )
+        from backend.api.config import get_alert_webhook_url
+
+        monkeypatch.setenv("NIDS_ALERT_WEBHOOK_URL", "http://127.0.0.1:9999/hook")
+        assert get_alert_webhook_url() is None
+        monkeypatch.setenv("NIDS_ALERT_WEBHOOK_URL", "file:///etc/passwd")
+        assert get_alert_webhook_url() is None
+
+        # When NIDS_ALLOW_PUBLIC_VIEWER=false, anonymous reads are rejected
+        monkeypatch.setenv("NIDS_ALLOW_PUBLIC_VIEWER", "false")
+        assert client.get("/api/alerts").status_code == 401
+        assert client.get("/api/alerts", headers=admin_headers).status_code == 200
+
+        # Rate limiter triggers 429 on excessive login attempts
+        for _ in range(15):
+            client.post(
+                "/api/auth/login",
+                json={"username": "soc_admin", "password": "wrong"},
+            )
+        throttled = client.post(
+            "/api/auth/login",
+            json={"username": "soc_admin", "password": "wrong"},
+        )
+        assert throttled.status_code == 429
+    rate_limiter.reset()
+
+
+@pytest.mark.asyncio
+async def test_database_retention_prunes_expired_rows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from backend.storage.database import (
+        close_db,
+        init_db,
+        insert_alerts,
+        insert_traffic_stat,
+        prune_old_records,
+        query_alerts,
+        query_recent_stats,
+    )
+
+    db_file = tmp_path / "retention_test.db"
+    monkeypatch.setenv("NIDS_DB_URL", f"sqlite+aiosqlite:///{db_file.as_posix()}")
+    await close_db()
+    await init_db()
+
+    now = datetime.now(timezone.utc)
+    old_ts = (now - timedelta(days=45)).isoformat()
+    fresh_ts = now.isoformat()
+
+    await insert_traffic_stat(
+        {
+            "timestamp": old_ts,
+            "packets_per_sec": 1.0,
+            "bytes_per_sec": 100.0,
+            "total_packets": 1,
+            "total_alerts": 0,
+            "critical_count": 0,
+            "high_count": 0,
+            "medium_count": 0,
+            "low_count": 0,
+            "active_mode": "idle",
+            "scenario": "stop",
+        }
+    )
+    await insert_traffic_stat(
+        {
+            "timestamp": fresh_ts,
+            "packets_per_sec": 2.0,
+            "bytes_per_sec": 200.0,
+            "total_packets": 2,
+            "total_alerts": 0,
+            "critical_count": 0,
+            "high_count": 0,
+            "medium_count": 0,
+            "low_count": 0,
+            "active_mode": "idle",
+            "scenario": "stop",
+        }
+    )
+    await insert_alerts(
+        [
+            {
+                "id": "old-alert",
+                "timestamp": old_ts,
+                "src_ip": "10.0.0.1",
+                "dst_ip": "10.0.0.2",
+                "src_port": 1234,
+                "dst_port": 80,
+                "protocol": "TCP",
+                "service": "http",
+                "severity": "LOW",
+                "attack_family": "Probe",
+                "rule_triggered": None,
+                "ml_prediction": "Probe",
+                "ml_confidence": 0.7,
+                "anomaly_score": 0.4,
+                "cnn_confidence": 0.6,
+                "source_mode": "simulator",
+                "summary": "old",
+                "flow_features": {},
+            },
+            {
+                "id": "fresh-alert",
+                "timestamp": fresh_ts,
+                "src_ip": "10.0.0.1",
+                "dst_ip": "10.0.0.2",
+                "src_port": 1234,
+                "dst_port": 80,
+                "protocol": "TCP",
+                "service": "http",
+                "severity": "HIGH",
+                "attack_family": "Probe",
+                "rule_triggered": None,
+                "ml_prediction": "Probe",
+                "ml_confidence": 0.9,
+                "anomaly_score": 0.8,
+                "cnn_confidence": 0.9,
+                "source_mode": "simulator",
+                "summary": "fresh",
+                "flow_features": {},
+            },
+        ]
+    )
+
+    pruned = await prune_old_records(stat_retention_hours=72, alert_retention_days=30)
+    assert pruned["stats_deleted"] == 1
+    assert pruned["alerts_deleted"] == 1
+
+    alerts_left, total = await query_alerts(limit=10)
+    assert total == 1
+    assert alerts_left[0]["id"] == "fresh-alert"
+    stats_left = await query_recent_stats(limit=10)
+    assert len(stats_left) == 1
+    assert stats_left[0]["timestamp"] == fresh_ts
+    await close_db()

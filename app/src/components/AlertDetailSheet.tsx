@@ -21,25 +21,45 @@ import {
   X,
 } from "lucide-react-native";
 import {
+  createAllowlistRule,
+  updateAlertStatus,
+} from "@/lib/api";
+import {
   formatDateTime,
   formatFeatureLabel,
   formatPercent,
 } from "@/lib/format";
 import { getSeverityVisual } from "@/lib/severity";
-import type { AlertItem } from "@/types/nids";
+import { useNidsStore } from "@/store/useNidsStore";
+import type { AlertItem, AlertStatus } from "@/types/nids";
 
 interface AlertDetailSheetProps {
   alert: AlertItem | null;
   onClose: () => void;
+  onAlertUpdated?: (updated: AlertItem) => void;
 }
 
-export function AlertDetailSheet({ alert, onClose }: AlertDetailSheetProps) {
+export function AlertDetailSheet({
+  alert,
+  onClose,
+  onAlertUpdated,
+}: AlertDetailSheetProps) {
   const [copiedKey, setCopiedKey] = useState<"ip" | "json" | null>(null);
   const [featuresExpanded, setFeaturesExpanded] = useState(true);
+  const [localStatus, setLocalStatus] = useState<string>("OPEN");
+  const [triageMessage, setTriageMessage] = useState<string | null>(null);
+  const [triagePending, setTriagePending] = useState(false);
+
+  const authEnabled = useNidsStore((s) => s.authEnabled);
+  const userRole = useNidsStore((s) => s.userRole);
+  const openLoginModal = useNidsStore((s) => s.openLoginModal);
+  const isReadOnly = authEnabled && userRole !== "admin";
 
   useEffect(() => {
     setCopiedKey(null);
-  }, [alert?.id]);
+    setLocalStatus(alert?.alert_status || "OPEN");
+    setTriageMessage(null);
+  }, [alert?.id, alert?.alert_status]);
 
   useEffect(() => {
     if (!alert || Platform.OS !== "web" || typeof window === "undefined") {
@@ -75,6 +95,49 @@ export function AlertDetailSheet({ alert, onClose }: AlertDetailSheetProps) {
   const visual = getSeverityVisual(alert.severity);
   const SeverityIcon = visual.icon;
   const featureEntries = Object.entries(alert.flow_features ?? {});
+
+  const handleStatusChange = async (nextStatus: AlertStatus) => {
+    if (isReadOnly) {
+      openLoginModal();
+      return;
+    }
+    setTriagePending(true);
+    setTriageMessage(null);
+    try {
+      const updated = await updateAlertStatus(alert.id, nextStatus);
+      setLocalStatus(updated.alert_status || nextStatus);
+      setTriageMessage(`Marked as ${nextStatus.replace("_", " ")}`);
+      onAlertUpdated?.(updated);
+    } catch (err) {
+      setTriageMessage(
+        err instanceof Error ? err.message : "Failed to update alert status."
+      );
+    } finally {
+      setTriagePending(false);
+    }
+  };
+
+  const handleAllowlistIp = async () => {
+    if (isReadOnly) {
+      openLoginModal();
+      return;
+    }
+    setTriagePending(true);
+    setTriageMessage(null);
+    try {
+      await createAllowlistRule({
+        src_ip: alert.src_ip,
+        reason: `Analyst allowlisted from alert ${alert.id.slice(0, 8)}`,
+      });
+      setTriageMessage(`Allowlisted ${alert.src_ip} for future traffic.`);
+    } catch (err) {
+      setTriageMessage(
+        err instanceof Error ? err.message : "Failed to add allowlist rule."
+      );
+    } finally {
+      setTriagePending(false);
+    }
+  };
 
   return (
     <Modal
@@ -187,17 +250,129 @@ export function AlertDetailSheet({ alert, onClose }: AlertDetailSheetProps) {
                     {formatDateTime(alert.timestamp)}
                   </Text>
                 </View>
-                <View className="rounded-md bg-[#1F2937] px-2 py-0.5">
-                  <Text className="text-[11px] font-semibold uppercase text-[#67E8F9]">
-                    Source: {alert.source_mode}
-                  </Text>
+                <View className="flex-row items-center gap-2">
+                  <View className="rounded-md border border-[#334155] bg-[#111827] px-2 py-0.5">
+                    <Text className="text-[11px] font-bold uppercase text-[#E2E8F0]">
+                      Status: {localStatus}
+                    </Text>
+                  </View>
+                  <View className="rounded-md bg-[#1F2937] px-2 py-0.5">
+                    <Text className="text-[11px] font-semibold uppercase text-[#67E8F9]">
+                      Source: {alert.source_mode}
+                    </Text>
+                  </View>
+                  {alert.sensor_id ? (
+                    <View className="rounded-md border border-[#0E7490]/60 bg-[#083344]/60 px-2 py-0.5">
+                      <Text className="font-mono text-[11px] font-semibold text-[#67E8F9]">
+                        Sensor: {alert.sensor_id}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
               </View>
 
               <Text className="mt-2.5 text-sm leading-5 text-[#F9FAFB]">
                 {alert.summary || "Suspicious network flow flagged by NIDS."}
               </Text>
+
+              <View className="mt-3 flex-row flex-wrap items-center gap-2 border-t border-[#1F2937] pt-3">
+                {(
+                  [
+                    { status: "ACKNOWLEDGED", label: "Acknowledge", color: "#38BDF8" },
+                    { status: "FALSE_POSITIVE", label: "False Positive", color: "#F59E0B" },
+                    { status: "RESOLVED", label: "Resolve", color: "#10B981" },
+                  ] as const
+                ).map((item) => {
+                  const active = localStatus === item.status;
+                  return (
+                    <Pressable
+                      key={item.status}
+                      onPress={() => void handleStatusChange(item.status)}
+                      disabled={triagePending}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Mark alert as ${item.label}`}
+                      className="rounded-lg border px-2.5 py-1.5"
+                      style={{
+                        opacity: triagePending ? 0.6 : 1,
+                        borderColor: active ? item.color : "#334155",
+                        backgroundColor: active ? `${item.color}24` : "#111827",
+                      }}
+                    >
+                      <Text
+                        className="text-[11px] font-bold"
+                        style={{ color: active ? item.color : "#E2E8F0" }}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+
+                <Pressable
+                  onPress={() => void handleAllowlistIp()}
+                  disabled={triagePending}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Allowlist source IP ${alert.src_ip}`}
+                  className="rounded-lg border border-[#334155] bg-[#111827] px-2.5 py-1.5"
+                  style={{ opacity: triagePending ? 0.6 : 1 }}
+                >
+                  <Text className="text-[11px] font-bold text-[#67E8F9]">
+                    Allowlist {alert.src_ip}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {triageMessage ? (
+                <Text className="mt-2 text-xs font-medium text-[#6EE7B7]">
+                  {triageMessage}
+                </Text>
+              ) : null}
             </View>
+
+            {/* Plain-English Explainability & Remediation */}
+            {(alert.explanation_reasons?.length || alert.remediation_steps?.length) ? (
+              <View className="gap-3 rounded-xl border border-[#1F2937] bg-[#090D16] p-3.5">
+                {alert.explanation_reasons && alert.explanation_reasons.length > 0 ? (
+                  <View className="gap-1.5">
+                    <Text className="text-xs font-bold uppercase tracking-wider text-[#67E8F9]">
+                      Why This Was Flagged
+                    </Text>
+                    {alert.explanation_reasons.map((reason, idx) => (
+                      <View
+                        key={`reason-${idx}`}
+                        className="flex-row items-start gap-2 rounded-lg border border-[#1E293B] bg-[#111827] px-3 py-2"
+                      >
+                        <Text className="text-xs font-bold text-[#22D3EE]">•</Text>
+                        <Text className="flex-1 text-xs leading-5 text-[#E2E8F0]">
+                          {reason}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
+                {alert.remediation_steps && alert.remediation_steps.length > 0 ? (
+                  <View className="gap-1.5">
+                    <Text className="text-xs font-bold uppercase tracking-wider text-[#6EE7B7]">
+                      Recommended Actions
+                    </Text>
+                    {alert.remediation_steps.map((step, idx) => (
+                      <View
+                        key={`rem-${idx}`}
+                        className="flex-row items-start gap-2 rounded-lg border border-[#1E293B] bg-[#111827] px-3 py-2"
+                      >
+                        <Text className="font-mono text-xs font-bold text-[#10B981]">
+                          {idx + 1}.
+                        </Text>
+                        <Text className="flex-1 text-xs leading-5 text-[#E2E8F0]">
+                          {step}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
 
             {/* 5-Tuple Endpoint Metadata */}
             <View className="rounded-xl border border-[#1F2937] bg-[#090D16] p-3.5">

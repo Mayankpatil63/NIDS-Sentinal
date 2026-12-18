@@ -29,6 +29,33 @@ ALLOWED_STATUS_IMAGES = {
     "critical_error": "status_critical_error.jpg",
 }
 API_ORIGIN = os.getenv("NIDS_API_ORIGIN", "http://127.0.0.1:8005").rstrip("/")
+PUBLIC_API_ORIGIN = os.getenv("NIDS_PUBLIC_API_ORIGIN", "").strip().rstrip("/")
+WEB_HOST = os.getenv("NIDS_WEB_HOST", "127.0.0.1").strip() or "127.0.0.1"
+WEB_PORT = int(os.getenv("NIDS_WEB_PORT", "8081").strip() or "8081")
+
+
+def _build_csp_connect_src() -> str:
+    override = os.getenv("NIDS_CSP_CONNECT_SRC", "").strip()
+    if override:
+        return override
+    sources = ["'self'", "ws:", "wss:"]
+    for origin in (API_ORIGIN, PUBLIC_API_ORIGIN):
+        if origin and origin.startswith(("http://127.0.0.1", "http://localhost")) or origin == PUBLIC_API_ORIGIN and origin:
+            ws_origin = origin.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
+            for candidate in (origin, ws_origin):
+                if candidate not in sources:
+                    sources.append(candidate)
+    if "http://127.0.0.1:8005" not in sources and WEB_HOST in ("127.0.0.1", "localhost"):
+        sources.extend(
+            [
+                "http://127.0.0.1:8005",
+                "http://localhost:8005",
+                "ws://127.0.0.1:8005",
+                "ws://localhost:8005",
+            ]
+        )
+    return " ".join(sources)
+
 
 CSP_HEADER = (
     "default-src 'self'; "
@@ -36,7 +63,7 @@ CSP_HEADER = (
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src 'self' https://fonts.gstatic.com data:; "
     "img-src 'self' data: blob:; "
-    "connect-src 'self' http://127.0.0.1:8005 http://localhost:8005 ws://127.0.0.1:8005 ws://localhost:8005; "
+    f"connect-src {_build_csp_connect_src()}; "
     "object-src 'none'; "
     "base-uri 'self'; "
     "frame-ancestors 'none'"
@@ -221,4 +248,4 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8081, log_level="info")
+    uvicorn.run(app, host=WEB_HOST, port=WEB_PORT, log_level="info")

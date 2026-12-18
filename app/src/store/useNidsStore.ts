@@ -1,10 +1,14 @@
 import { create } from "zustand";
 import {
   deleteAllAlerts,
+  fetchAuthSession,
   fetchRecentAlerts,
   fetchTrafficStatsBundle,
   getWsAlertsUrl,
+  loginWithCredentials,
   postCaptureMode,
+  postSimulationScenario,
+  setAuthToken,
 } from "@/lib/api";
 import { formatShortTime } from "@/lib/format";
 import type {
@@ -15,6 +19,7 @@ import type {
   SimulationScenario,
   ThroughputPoint,
   TrafficStat,
+  UserRole,
   WsIncomingMessage,
 } from "@/types/nids";
 
@@ -39,14 +44,31 @@ interface NidsState {
   lastError: string | null;
   previewStatusMode: SystemSiteStatus | null;
 
+  authLoaded: boolean;
+  authEnabled: boolean;
+  allowPublicViewer: boolean;
+  allowLiveCapture: boolean;
+  authenticated: boolean;
+  username: string;
+  userRole: UserRole;
+  showLoginModal: boolean;
+  authError: string | null;
+  isAuthPending: boolean;
+
   setSeverityFilter: (filter: "ALL" | Severity) => void;
   setSelectedAlert: (alert: AlertItem | null) => void;
   clearError: () => void;
   setPreviewStatusMode: (mode: SystemSiteStatus | null) => void;
+  openLoginModal: () => void;
+  closeLoginModal: () => void;
+  loadAuthSession: () => Promise<void>;
+  signIn: (username: string, password: string) => Promise<boolean>;
+  signOut: () => Promise<void>;
   hydrateInitial: () => Promise<void>;
   connectWebSocket: () => void;
   disconnectWebSocket: () => void;
   setCaptureMode: (mode: CaptureMode) => Promise<void>;
+  triggerSimulation: (scenario: SimulationScenario) => Promise<void>;
   clearStoredAlerts: () => Promise<void>;
 }
 
@@ -99,7 +121,7 @@ function appendThroughputPoint(
 
 function normalizeCaptureMode(mode?: string): CaptureMode {
   if (mode === "live") return "live";
-  if (mode === "idle") return "idle";
+  if (mode === "simulator") return "simulator";
   return "idle";
 }
 
@@ -109,11 +131,13 @@ function normalizeScenario(scenario?: string): SimulationScenario {
     case "syn_flood":
     case "port_scan":
     case "icmp_sweep":
+    case "sqli":
+    case "brute_force":
     case "mixed":
     case "stop":
       return scenario;
     default:
-      return "normal";
+      return "stop";
   }
 }
 
@@ -198,12 +222,97 @@ export const useNidsStore = create<NidsState>((set, get) => {
     lastError: null,
     previewStatusMode: null,
 
+    authLoaded: false,
+    authEnabled: false,
+    allowPublicViewer: false,
+    allowLiveCapture: true,
+    authenticated: false,
+    username: "local-admin",
+    userRole: "admin",
+    showLoginModal: false,
+    authError: null,
+    isAuthPending: false,
+
     setSeverityFilter: (filter) => set({ severityFilter: filter }),
     setSelectedAlert: (alert) => set({ selectedAlert: alert }),
     clearError: () => set({ lastError: null }),
     setPreviewStatusMode: (mode) => set({ previewStatusMode: mode }),
+    openLoginModal: () => set({ showLoginModal: true, authError: null }),
+    closeLoginModal: () => set({ showLoginModal: false, authError: null }),
+
+    loadAuthSession: async () => {
+      try {
+        const session = await fetchAuthSession();
+        if (session.auth_enabled && !session.authenticated) {
+          setAuthToken(null);
+        }
+        set({
+          authLoaded: true,
+          authEnabled: session.auth_enabled,
+          allowPublicViewer: session.allow_public_viewer,
+          allowLiveCapture: session.allow_live_capture,
+          authenticated: session.authenticated,
+          username: session.username,
+          userRole: session.role,
+        });
+      } catch {
+        set({ authLoaded: true });
+      }
+    },
+
+    signIn: async (username, password) => {
+      set({ isAuthPending: true, authError: null });
+      try {
+        const res = await loginWithCredentials(username, password);
+        set({
+          authLoaded: true,
+          authEnabled: res.auth_enabled,
+          authenticated: true,
+          username: res.username,
+          userRole: res.role,
+          showLoginModal: false,
+          isAuthPending: false,
+          authError: null,
+        });
+        get().disconnectWebSocket();
+        await get().loadAuthSession();
+        await get().hydrateInitial();
+        get().connectWebSocket();
+        return true;
+      } catch (err) {
+        set({
+          isAuthPending: false,
+          authError:
+            err instanceof Error ? err.message : "Authentication failed.",
+        });
+        return false;
+      }
+    },
+
+    signOut: async () => {
+      setAuthToken(null);
+      get().disconnectWebSocket();
+      set({
+        authenticated: false,
+        username: "guest",
+        userRole: "viewer",
+        authError: null,
+      });
+      await get().loadAuthSession();
+      const s = get();
+      if (!s.authEnabled || s.allowPublicViewer) {
+        await get().hydrateInitial();
+        get().connectWebSocket();
+      } else {
+        set({ alerts: [], throughputHistory: [] });
+      }
+    },
 
     hydrateInitial: async () => {
+      const state = get();
+      if (state.authEnabled && !state.allowPublicViewer && !state.authenticated) {
+        return;
+      }
       const [statsResult, alertsResult] = await Promise.allSettled([
         fetchTrafficStatsBundle(),
         fetchRecentAlerts({ limit: 50 }),
@@ -234,6 +343,14 @@ export const useNidsStore = create<NidsState>((set, get) => {
     },
 
     connectWebSocket: () => {
+      const currentState = get();
+      if (
+        currentState.authEnabled &&
+        !currentState.allowPublicViewer &&
+        !currentState.authenticated
+      ) {
+        return;
+      }
       shouldReconnect = true;
 
       if (
@@ -388,6 +505,28 @@ export const useNidsStore = create<NidsState>((set, get) => {
             err instanceof Error
               ? err.message
               : `Failed to switch capture mode to ${mode}`,
+        });
+      }
+    },
+
+    triggerSimulation: async (scenario) => {
+      set({ isCommandPending: true, lastError: null });
+      try {
+        const res = await postSimulationScenario(scenario);
+        set((state) => ({
+          activeScenario: normalizeScenario(res.scenario ?? scenario),
+          captureMode:
+            scenario === "stop" ? state.captureMode : "simulator",
+          stats: res.stats ?? state.stats,
+          isCommandPending: false,
+        }));
+      } catch (err) {
+        set({
+          isCommandPending: false,
+          lastError:
+            err instanceof Error
+              ? err.message
+              : `Failed to start simulation scenario ${scenario}`,
         });
       }
     },

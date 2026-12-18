@@ -119,6 +119,14 @@ export const AlertFeedItem = React.memo(function AlertFeedItem({
             </Text>
           </View>
         ) : null}
+
+        {alert.sensor_id ? (
+          <View className="rounded-lg border border-[#0E7490]/60 bg-[#083344]/60 px-2.5 py-0.5">
+            <Text className="font-mono text-xs font-semibold text-[#67E8F9]">
+              Sensor: {alert.sensor_id}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </Pressable>
   );

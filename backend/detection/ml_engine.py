@@ -5,14 +5,10 @@ from __future__ import annotations
 import json
 import math
 from pathlib import Path
+import threading
 from typing import Any
 
-import joblib
-import numpy as np
-import torch
-
-from backend.ml.preprocess import features_to_dataframe
-from backend.ml.train import ARTIFACTS_DIR, Nids1DCNN, NidsDeep1DCNN, ensure_artifacts
+from backend.ml.schema import ARTIFACTS_DIR, artifacts_exist
 
 
 class MLEngine:
@@ -24,25 +20,34 @@ class MLEngine:
         self.rf_binary: Any = None
         self.rf_multiclass: Any = None
         self.isolation_forest: Any = None
-        self.cnn_model: Nids1DCNN | NidsDeep1DCNN | None = None
+        self.cnn_model: Any = None
         self.metrics: dict[str, Any] = {}
         self.is_loaded: bool = False
         self._binary_pos_index: int = 1
+        self._lock = threading.RLock()
 
         if auto_load:
             self.load()
 
     def load(self) -> None:
         """Ensure artifacts exist on disk and load every model into memory."""
-        ensure_artifacts(self.artifacts_dir)
+        import joblib
+        import torch
 
-        self.preprocessor = joblib.load(self.artifacts_dir / "preprocessor.joblib")
-        self.rf_binary = joblib.load(self.artifacts_dir / "rf_binary.joblib")
-        self.rf_multiclass = joblib.load(self.artifacts_dir / "rf_multiclass.joblib")
-        self.isolation_forest = joblib.load(self.artifacts_dir / "isolation_forest.joblib")
+        from backend.ml.models import Nids1DCNN, NidsDeep1DCNN
 
-        classes = list(getattr(self.rf_binary, "classes_", [0, 1]))
-        self._binary_pos_index = classes.index(1) if 1 in classes else len(classes) - 1
+        if not artifacts_exist(self.artifacts_dir):
+            from backend.ml.train import ensure_artifacts
+
+            ensure_artifacts(self.artifacts_dir)
+
+        preprocessor = joblib.load(self.artifacts_dir / "preprocessor.joblib")
+        rf_binary = joblib.load(self.artifacts_dir / "rf_binary.joblib")
+        rf_multiclass = joblib.load(self.artifacts_dir / "rf_multiclass.joblib")
+        isolation_forest = joblib.load(self.artifacts_dir / "isolation_forest.joblib")
+
+        classes = list(getattr(rf_binary, "classes_", [0, 1]))
+        binary_pos_index = classes.index(1) if 1 in classes else len(classes) - 1
 
         checkpoint = torch.load(
             self.artifacts_dir / "cnn_1d.pt",
@@ -51,7 +56,7 @@ class MLEngine:
         )
         arch = checkpoint.get("arch", "v1")
         if arch == "v2":
-            cnn: Nids1DCNN | NidsDeep1DCNN = NidsDeep1DCNN(
+            cnn: Any = NidsDeep1DCNN(
                 input_dim=int(checkpoint["input_dim"]),
                 dropout=float(checkpoint.get("dropout", 0.25)),
             )
@@ -59,15 +64,42 @@ class MLEngine:
             cnn = Nids1DCNN(input_dim=int(checkpoint["input_dim"]))
         cnn.load_state_dict(checkpoint["state_dict"])
         cnn.eval()
-        self.cnn_model = cnn
 
         metrics_path = self.artifacts_dir / "model_metrics.json"
-        self.metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-        self.is_loaded = True
+        metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+
+        with self._lock:
+            self.preprocessor = preprocessor
+            self.rf_binary = rf_binary
+            self.rf_multiclass = rf_multiclass
+            self.isolation_forest = isolation_forest
+            self.cnn_model = cnn
+            self._binary_pos_index = binary_pos_index
+            self.metrics = metrics
+            self.is_loaded = True
+
+    def reload(self, artifacts_dir: Path | None = None) -> dict[str, Any]:
+        """Atomically reload model artifacts from disk and return updated metrics."""
+        target = Path(artifacts_dir or self.artifacts_dir)
+        staged = MLEngine(artifacts_dir=target, auto_load=True)
+        with self._lock:
+            self.artifacts_dir = target
+            self.preprocessor = staged.preprocessor
+            self.rf_binary = staged.rf_binary
+            self.rf_multiclass = staged.rf_multiclass
+            self.isolation_forest = staged.isolation_forest
+            self.cnn_model = staged.cnn_model
+            self._binary_pos_index = staged._binary_pos_index
+            self.metrics = dict(staged.metrics)
+            self.is_loaded = True
+            return dict(self.metrics)
 
     def get_metrics(self) -> dict[str, Any]:
         """Return loaded model evaluation metrics."""
         if not self.is_loaded:
+            metrics_path = self.artifacts_dir / "model_metrics.json"
+            if metrics_path.is_file():
+                return json.loads(metrics_path.read_text(encoding="utf-8"))
             self.load()
         return dict(self.metrics)
 
@@ -84,24 +116,35 @@ class MLEngine:
         if not self.is_loaded:
             self.load()
 
-        assert self.cnn_model is not None
+        import numpy as np
+        import torch
 
-        df = features_to_dataframe(flow_features_list)
-        x_proc = np.nan_to_num(
-            np.asarray(self.preprocessor.transform(df), dtype=np.float32),
-            nan=0.0,
-            posinf=10.0,
-            neginf=-10.0,
-        )
+        from backend.ml.preprocess import features_to_dataframe
 
-        bin_probs = self.rf_binary.predict_proba(x_proc)[:, self._binary_pos_index]
-        multi_probs = self.rf_multiclass.predict_proba(x_proc)
-        multi_classes = self.rf_multiclass.classes_
-        iso_scores = self.isolation_forest.decision_function(x_proc)
+        with self._lock:
+            assert self.cnn_model is not None
 
-        with torch.no_grad():
-            logits = self.cnn_model(torch.tensor(x_proc, dtype=torch.float32))
-            cnn_probs = torch.sigmoid(logits).cpu().numpy()
+            df = features_to_dataframe(flow_features_list)
+            x_proc = np.nan_to_num(
+                np.asarray(self.preprocessor.transform(df), dtype=np.float32),
+                nan=0.0,
+                posinf=10.0,
+                neginf=-10.0,
+            )
+
+            bin_matrix = self.rf_binary.predict_proba(x_proc)
+            if bin_matrix.shape[1] == 1:
+                only_cls = int(getattr(self.rf_binary, "classes_", [0])[0])
+                bin_probs = np.full(len(x_proc), 1.0 if only_cls == 1 else 0.0, dtype=float)
+            else:
+                bin_probs = bin_matrix[:, self._binary_pos_index]
+            multi_probs = self.rf_multiclass.predict_proba(x_proc)
+            multi_classes = self.rf_multiclass.classes_
+            iso_scores = self.isolation_forest.decision_function(x_proc)
+
+            with torch.no_grad():
+                logits = self.cnn_model(torch.tensor(x_proc, dtype=torch.float32))
+                cnn_probs = torch.sigmoid(logits).cpu().numpy()
 
         results: list[dict[str, Any]] = []
         non_normal_indices = [

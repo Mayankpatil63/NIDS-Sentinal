@@ -6,6 +6,10 @@ import {
   ChevronDown,
   ChevronUp,
   Cpu,
+  Lock,
+  LogIn,
+  LogOut,
+  Radio,
   RefreshCw,
   ShieldCheck,
   ShieldExclamationPoint,
@@ -44,8 +48,17 @@ export default function LiveMonitorScreen() {
   const severityFilter = useNidsStore((s) => s.severityFilter);
   const selectedAlert = useNidsStore((s) => s.selectedAlert);
   const captureMode = useNidsStore((s) => s.captureMode);
+  const activeScenario = useNidsStore((s) => s.activeScenario);
   const isCommandPending = useNidsStore((s) => s.isCommandPending);
   const lastError = useNidsStore((s) => s.lastError);
+  const authLoaded = useNidsStore((s) => s.authLoaded);
+  const authEnabled = useNidsStore((s) => s.authEnabled);
+  const allowPublicViewer = useNidsStore((s) => s.allowPublicViewer);
+  const allowLiveCapture = useNidsStore((s) => s.allowLiveCapture);
+  const authenticated = useNidsStore((s) => s.authenticated);
+  const userRole = useNidsStore((s) => s.userRole);
+  const openLoginModal = useNidsStore((s) => s.openLoginModal);
+  const signOut = useNidsStore((s) => s.signOut);
 
   const setSeverityFilter = useNidsStore((s) => s.setSeverityFilter);
   const setSelectedAlert = useNidsStore((s) => s.setSelectedAlert);
@@ -54,6 +67,7 @@ export default function LiveMonitorScreen() {
   const connectWebSocket = useNidsStore((s) => s.connectWebSocket);
   const disconnectWebSocket = useNidsStore((s) => s.disconnectWebSocket);
   const setCaptureMode = useNidsStore((s) => s.setCaptureMode);
+  const triggerSimulation = useNidsStore((s) => s.triggerSimulation);
   const clearStoredAlerts = useNidsStore((s) => s.clearStoredAlerts);
   const setPreviewStatusMode = useNidsStore((s) => s.setPreviewStatusMode);
 
@@ -65,12 +79,22 @@ export default function LiveMonitorScreen() {
   });
 
   useEffect(() => {
+    if (!authLoaded) return;
+    if (authEnabled && !allowPublicViewer && !authenticated) return;
     void hydrateInitial();
     connectWebSocket();
     return () => {
       disconnectWebSocket();
     };
-  }, [connectWebSocket, disconnectWebSocket, hydrateInitial]);
+  }, [
+    allowPublicViewer,
+    authEnabled,
+    authLoaded,
+    authenticated,
+    connectWebSocket,
+    disconnectWebSocket,
+    hydrateInitial,
+  ]);
 
   const filteredAlerts = useMemo(() => {
     if (severityFilter === "ALL") return alerts;
@@ -97,7 +121,7 @@ export default function LiveMonitorScreen() {
     switch (connectionStatus) {
       case "connected":
         return {
-          label: "CONNECTED",
+          label: "WS CONNECTED",
           text: "#6EE7B7",
           bg: "rgba(16, 185, 129, 0.16)",
           border: "rgba(16, 185, 129, 0.45)",
@@ -106,7 +130,7 @@ export default function LiveMonitorScreen() {
         };
       case "connecting":
         return {
-          label: "CONNECTING",
+          label: "WS CONNECTING",
           text: "#FCD34D",
           bg: "rgba(245, 158, 11, 0.16)",
           border: "rgba(245, 158, 11, 0.45)",
@@ -115,7 +139,7 @@ export default function LiveMonitorScreen() {
         };
       default:
         return {
-          label: "DISCONNECTED",
+          label: "WS OFFLINE",
           text: "#FCA5A5",
           bg: "rgba(239, 68, 68, 0.16)",
           border: "rgba(239, 68, 68, 0.45)",
@@ -124,6 +148,45 @@ export default function LiveMonitorScreen() {
         };
     }
   }, [connectionStatus]);
+
+  const trafficSourceMeta = useMemo(() => {
+    const liveActive = Boolean(healthQuery.data?.live_capture_active);
+    const fallback = healthQuery.data?.fallback_reason;
+    if (captureMode === "live" && liveActive) {
+      return {
+        label: "NIC LIVE",
+        text: "#6EE7B7",
+        bg: "rgba(16, 185, 129, 0.16)",
+        border: "rgba(16, 185, 129, 0.45)",
+        dot: "#10B981",
+      };
+    }
+    if (activeScenario !== "stop" || captureMode === "simulator") {
+      return {
+        label: `SIM: ${activeScenario.toUpperCase()}`,
+        text: "#67E8F9",
+        bg: "rgba(6, 182, 212, 0.16)",
+        border: "rgba(6, 182, 212, 0.45)",
+        dot: "#22D3EE",
+      };
+    }
+    if (fallback) {
+      return {
+        label: "NO PCAP DRIVER",
+        text: "#FCD34D",
+        bg: "rgba(245, 158, 11, 0.16)",
+        border: "rgba(245, 158, 11, 0.45)",
+        dot: "#F59E0B",
+      };
+    }
+    return {
+      label: "NIC PAUSED",
+      text: "#CBD5E1",
+      bg: "rgba(51, 65, 85, 0.45)",
+      border: "#475569",
+      dot: "#94A3B8",
+    };
+  }, [activeScenario, captureMode, healthQuery.data?.fallback_reason, healthQuery.data?.live_capture_active]);
 
   const headerElement = (
     <View className="gap-5 pb-3">
@@ -227,6 +290,61 @@ export default function LiveMonitorScreen() {
                 </Text>
               )}
             </Pressable>
+
+            <Pressable
+              onPress={() => setShowSystemDrawer((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={`Traffic capture status: ${trafficSourceMeta.label}`}
+              className="min-h-[38px] flex-row items-center gap-2 rounded-xl border px-3.5 py-1.5"
+              style={{
+                backgroundColor: trafficSourceMeta.bg,
+                borderColor: trafficSourceMeta.border,
+              }}
+            >
+              <View
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: trafficSourceMeta.dot }}
+              />
+              <Radio size={14} color={trafficSourceMeta.text} />
+              <Text
+                className="text-xs font-bold tracking-wider"
+                style={{ color: trafficSourceMeta.text }}
+              >
+                {trafficSourceMeta.label}
+              </Text>
+            </Pressable>
+
+            {authEnabled ? (
+              authenticated ? (
+                <Pressable
+                  onPress={() => void signOut()}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Signed in as ${userRole}. Tap to sign out.`}
+                  style={SURFACE_NESTED_STYLE}
+                  className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border px-3.5 py-1.5"
+                >
+                  <ShieldCheck size={14} color="#6EE7B7" />
+                  <Text className="text-xs font-bold uppercase text-[#6EE7B7]">
+                    {userRole}
+                  </Text>
+                  <LogOut size={13} color="#CBD5E1" />
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={openLoginModal}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign in as admin to unlock controls"
+                  style={SURFACE_NESTED_STYLE}
+                  className="min-h-[38px] flex-row items-center gap-1.5 rounded-xl border px-3.5 py-1.5"
+                >
+                  <Lock size={13} color="#FBBF24" />
+                  <Text className="text-xs font-bold text-[#FBBF24]">
+                    Viewer · Admin Sign In
+                  </Text>
+                  <LogIn size={13} color="#67E8F9" />
+                </Pressable>
+              )
+            ) : null}
 
             {connectionStatus === "disconnected" ? (
               <Pressable
@@ -362,9 +480,17 @@ export default function LiveMonitorScreen() {
         <View style={{ flex: 1, minWidth: 290 }}>
           <LiveCaptureControls
             captureMode={captureMode}
+            activeScenario={activeScenario}
+            liveCaptureActive={Boolean(healthQuery.data?.live_capture_active)}
+            fallbackReason={healthQuery.data?.fallback_reason ?? null}
             isPending={isCommandPending}
             alertCount={alerts.length}
+            isReadOnly={authEnabled && userRole !== "admin"}
+            allowLiveCapture={allowLiveCapture}
+            onRequireAuth={openLoginModal}
             onChangeMode={setCaptureMode}
+            onSimulate={(scenario) => void triggerSimulation(scenario)}
+            onPcapReplayed={() => void hydrateInitial()}
             onClearAlerts={() => void clearStoredAlerts()}
           />
         </View>
@@ -505,6 +631,10 @@ export default function LiveMonitorScreen() {
       <AlertDetailSheet
         alert={selectedAlert}
         onClose={() => setSelectedAlert(null)}
+        onAlertUpdated={(updated) => {
+          setSelectedAlert(updated);
+          void hydrateInitial();
+        }}
       />
     </SafeAreaView>
   );

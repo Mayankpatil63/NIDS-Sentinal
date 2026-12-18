@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getApiBaseUrl } from '@/lib/api';
+import { getWsTelemetryUrl } from '@/lib/api';
 
 const NODE_DEFS = [
   { id: 'capture', step: '01', label: 'Packet Capture', sub: 'NIC / Scapy' },
@@ -64,8 +64,7 @@ function createInitialNodes() {
 }
 
 function getTelemetryWsUrl() {
-  const base = getApiBaseUrl();
-  return `${base.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://')}/ws/telemetry`;
+  return getWsTelemetryUrl();
 }
 
 function particleColorForSeverity(sev) {
@@ -160,6 +159,28 @@ function buildDemoBurstEvents(scenario) {
       payload_preview: snippet,
     }));
   }
+  if (scenario === 'brute_force') {
+    return Array.from({ length: 6 }, (_, i) => ({
+      id: `demo-bf-${Date.now()}-${i}`,
+      timestamp: now,
+      src_ip: '203.0.113.55',
+      dst_ip: '10.0.1.22',
+      src_port: rnd(48000, 62000),
+      dst_port: i % 2 === 0 ? 22 : 3389,
+      protocol: 'TCP',
+      service: i % 2 === 0 ? 'ssh' : 'rdp',
+      flags: 'REJ',
+      length: 112,
+      anomaly_score: Number((0.78 + Math.random() * 0.16).toFixed(4)),
+      ml_prediction: 'R2L',
+      cnn_confidence: 0.91,
+      rule_triggered: i >= 3 ? 'BRUTE_FORCE' : null,
+      severity: i >= 3 ? 'blocked' : 'suspicious',
+      action: i >= 3 ? 'BLOCK' : 'WARN',
+      latency_ms: Number((0.68 + Math.random() * 0.4).toFixed(2)),
+      payload_preview: 'Repeated auth failure / rejected SSH login burst',
+    }));
+  }
   return Array.from({ length: 4 }, (_, i) => ({
     id: `demo-norm-${Date.now()}-${i}`,
     timestamp: now,
@@ -188,9 +209,27 @@ function seededUnit(i, salt = 1) {
   return x - Math.floor(x);
 }
 
-const ALLOWED_BURST_SCENARIOS = new Set(['normal', 'port_scan', 'syn_flood', 'sqli']);
+const ALLOWED_BURST_SCENARIOS = new Set([
+  'normal',
+  'port_scan',
+  'syn_flood',
+  'sqli',
+  'brute_force',
+]);
 
-const ArchitectureLiveVisualizer = ({ isActive = true }) => {
+const SCENARIO_BUTTONS = [
+  { id: 'normal', label: 'Normal Traffic', color: '#22D3EE', bg: 'rgba(6,182,212,0.1)', border: '#155E75' },
+  { id: 'port_scan', label: 'Port Scan', color: '#FBBF24', bg: 'rgba(245,158,11,0.1)', border: '#78350F' },
+  { id: 'syn_flood', label: 'SYN Flood', color: '#FB7185', bg: 'rgba(239,68,68,0.12)', border: '#7F1D1D' },
+  { id: 'sqli', label: 'SQLi Burst', color: '#FB7185', bg: 'rgba(239,68,68,0.12)', border: '#7F1D1D' },
+  { id: 'brute_force', label: 'Brute Force', color: '#FB923C', bg: 'rgba(249,115,22,0.12)', border: '#9A3412' },
+];
+
+const ArchitectureLiveVisualizer = ({
+  isActive = true,
+  isReadOnly = false,
+  onRequestLogin = null,
+}) => {
   const [streamMode, setStreamMode] = useState('live');
   const [wsState, setWsState] = useState('connecting');
   const [nodes, setNodes] = useState(createInitialNodes);
@@ -198,6 +237,7 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
   const [eventLog, setEventLog] = useState([]);
   const [sparkPoints, setSparkPoints] = useState([]);
   const [lastScenario, setLastScenario] = useState('idle');
+  const [liveInjectStatus, setLiveInjectStatus] = useState(null);
 
   const stageRef = useRef(null);
   const canvasRef = useRef(null);
@@ -333,6 +373,10 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
         if (wsRef.current !== ws || typeof evt.data !== 'string' || evt.data.length > 65536) return;
         try {
           const msg = JSON.parse(evt.data);
+          if (msg && typeof msg === 'object' && msg.type === 'telemetry_error') {
+            setLiveInjectStatus(String(msg.detail || 'Telemetry command rejected.'));
+            return;
+          }
           if (msg && typeof msg === 'object' && (msg.type === 'telemetry_snapshot' || msg.type === 'telemetry_tick')) {
             applyTelemetryPayload(msg);
           }
@@ -414,8 +458,23 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
   }, [isActive, streamMode]);
 
   const handleInjectBurst = scenario => {
-    if (streamMode !== 'demo') return;
     if (!ALLOWED_BURST_SCENARIOS.has(scenario)) return;
+    if (streamMode === 'live') {
+      if (isReadOnly) {
+        if (onRequestLogin) onRequestLogin();
+        return;
+      }
+      const ws = wsRef.current;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        setLiveInjectStatus('WebSocket disconnected; waiting for /ws/telemetry...');
+        return;
+      }
+      setLastScenario(scenario);
+      setLiveInjectStatus(`Injected live ${scenario} burst into /ws/telemetry`);
+      ws.send(JSON.stringify({ action: 'inject', scenario }));
+      return;
+    }
+    if (streamMode !== 'demo') return;
     setLastScenario(scenario);
     const events = buildDemoBurstEvents(scenario);
     const peak = Math.max(...events.map(e => e.anomaly_score), 0);
@@ -424,7 +483,15 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
     const badge = hasBlock ? 'BLOCK' : hasWarn ? 'WARN' : 'PASS';
     const last = events[events.length - 1];
     const pps =
-      scenario === 'syn_flood' ? 185 : scenario === 'port_scan' ? 92 : scenario === 'sqli' ? 44 : 24;
+      scenario === 'syn_flood'
+        ? 185
+        : scenario === 'port_scan'
+          ? 92
+          : scenario === 'brute_force'
+            ? 64
+            : scenario === 'sqli'
+              ? 44
+              : 24;
     setNodes(prev => {
       const next = { ...prev };
       NODE_DEFS.forEach((def, idx) => {
@@ -940,6 +1007,22 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
     [nodes, selectedNodeId]
   );
 
+  const filteredEventLog = useMemo(() => {
+    if (!selectedNodeId) return eventLog;
+    if (selectedNodeId === 'detector') {
+      return eventLog.filter(
+        ev => Boolean(ev.rule_triggered) || (ev.ml_prediction && ev.ml_prediction !== 'Normal')
+      );
+    }
+    if (selectedNodeId === 'scorer') {
+      return eventLog.filter(ev => Number(ev.anomaly_score || 0) >= 0.45 || ev.action !== 'PASS');
+    }
+    if (selectedNodeId === 'responder') {
+      return eventLog.filter(ev => ev.action === 'BLOCK' || ev.action === 'WARN');
+    }
+    return eventLog;
+  }, [eventLog, selectedNodeId]);
+
   const handleInspectEvent = ev => {
     setSelectedNodeId('responder');
     setNodes(prev => ({
@@ -1380,14 +1463,36 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               justifyContent: 'space-between',
               alignItems: 'center',
               marginBottom: 8,
+              gap: 6,
             }}
           >
             <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
               LIVE PACKET &amp; DETECTION STREAM
             </span>
-            <span style={{ fontSize: 11, color: '#CBD5E1', fontWeight: 600 }}>
-              {eventLog.length} events
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {selectedNode ? (
+                <button
+                  type="button"
+                  onClick={() => setSelectedNodeId(null)}
+                  style={{
+                    fontSize: 10,
+                    fontFamily: MONO_FONT,
+                    fontWeight: 700,
+                    color: '#22D3EE',
+                    background: 'rgba(6, 182, 212, 0.14)',
+                    border: '1px solid rgba(6, 182, 212, 0.45)',
+                    borderRadius: 6,
+                    padding: '2px 6px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Filter: {selectedNode.label} ×
+                </button>
+              ) : null}
+              <span style={{ fontSize: 11, color: '#CBD5E1', fontWeight: 600 }}>
+                {filteredEventLog.length} events
+              </span>
+            </div>
           </div>
           <div
             style={{
@@ -1399,12 +1504,14 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               fontSize: 11.5,
             }}
           >
-            {eventLog.length === 0 ? (
+            {filteredEventLog.length === 0 ? (
               <div style={{ color: '#CBD5E1', paddingTop: 18 }}>
-                Waiting for packet telemetry or burst injection...
+                {selectedNodeId
+                  ? `No events matching ${selectedNode?.label ?? selectedNodeId} filter yet.`
+                  : 'Waiting for packet telemetry or burst injection...'}
               </div>
             ) : (
-              eventLog.map(ev => {
+              filteredEventLog.map(ev => {
                 const badge = STATUS_STYLE[ev.action] || STATUS_STYLE.PASS;
                 return (
                   <button
@@ -1592,12 +1699,7 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
                   gap: 8,
                 }}
               >
-                {[
-                  { id: 'normal', label: 'Normal Traffic', color: '#22D3EE', bg: 'rgba(6,182,212,0.1)', border: '#155E75' },
-                  { id: 'port_scan', label: 'Port Scan', color: '#FBBF24', bg: 'rgba(245,158,11,0.1)', border: '#78350F' },
-                  { id: 'syn_flood', label: 'SYN Flood', color: '#FB7185', bg: 'rgba(239,68,68,0.12)', border: '#7F1D1D' },
-                  { id: 'sqli', label: 'SQLi Burst', color: '#FB7185', bg: 'rgba(239,68,68,0.12)', border: '#7F1D1D' },
-                ].map(btn => (
+                {SCENARIO_BUTTONS.map(btn => (
                   <button
                     key={btn.id}
                     type="button"
@@ -1619,6 +1721,45 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
                 ))}
               </div>
             </div>
+          ) : !isReadOnly ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ fontSize: 10.5, color: '#67E8F9', letterSpacing: '0.03em' }}>
+                ADMIN LIVE TEST INJECT: Dispatches controlled bursts through /ws/telemetry engine.
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '1fr 1fr',
+                  gap: 8,
+                }}
+              >
+                {SCENARIO_BUTTONS.map(btn => (
+                  <button
+                    key={btn.id}
+                    type="button"
+                    onClick={() => handleInjectBurst(btn.id)}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      fontFamily: MONO_FONT,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      backgroundColor: btn.bg,
+                      border: `1px solid ${btn.border}`,
+                      color: btn.color,
+                    }}
+                  >
+                    {btn.label}
+                  </button>
+                ))}
+              </div>
+              {liveInjectStatus ? (
+                <div style={{ fontSize: 10.5, fontFamily: MONO_FONT, color: '#6EE7B7' }}>
+                  {liveInjectStatus}
+                </div>
+              ) : null}
+            </div>
           ) : (
             <div
               style={{
@@ -1632,29 +1773,49 @@ const ArchitectureLiveVisualizer = ({ isActive = true }) => {
               }}
             >
               <div style={{ fontSize: 11, fontWeight: 700, color: '#67E8F9' }}>
-                LIVE TELEMETRY LOCKED (READ-ONLY)
+                LIVE TELEMETRY LOCKED (VIEWER READ-ONLY)
               </div>
               <div style={{ fontSize: 11, lineHeight: 1.45, color: '#94A3B8' }}>
-                Synthetic attack generators are hidden in Real Live mode so simulated traffic cannot be confused with genuine NIC alerts.
+                Sign in as admin to inject live telemetry verification bursts or open the isolated Demo Sandbox.
               </div>
-              <button
-                type="button"
-                onClick={() => switchStreamMode('demo')}
-                style={{
-                  alignSelf: 'flex-start',
-                  padding: '6px 10px',
-                  borderRadius: 6,
-                  cursor: 'pointer',
-                  fontFamily: MONO_FONT,
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  backgroundColor: 'rgba(245,158,11,0.1)',
-                  border: '1px solid #78350F',
-                  color: '#FBBF24',
-                }}
-              >
-                Open Demo Sandbox →
-              </button>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {onRequestLogin ? (
+                  <button
+                    type="button"
+                    onClick={onRequestLogin}
+                    style={{
+                      padding: '6px 10px',
+                      borderRadius: 6,
+                      cursor: 'pointer',
+                      fontFamily: MONO_FONT,
+                      fontSize: 10.5,
+                      fontWeight: 700,
+                      backgroundColor: 'rgba(6,182,212,0.14)',
+                      border: '1px solid #155E75',
+                      color: '#67E8F9',
+                    }}
+                  >
+                    Admin Sign In
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => switchStreamMode('demo')}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: 6,
+                    cursor: 'pointer',
+                    fontFamily: MONO_FONT,
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    backgroundColor: 'rgba(245,158,11,0.1)',
+                    border: '1px solid #78350F',
+                    color: '#FBBF24',
+                  }}
+                >
+                  Open Demo Sandbox →
+                </button>
+              </div>
             </div>
           )}
         </div>

@@ -7,7 +7,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { fetchSystemProfile, getApiBaseUrl } from '@/lib/api';
+import { fetchSystemProfile, getWsTelemetryUrl } from '@/lib/api';
 import { useNidsStore } from '@/store/useNidsStore';
 
 const MONO_FONT =
@@ -499,8 +499,7 @@ export function SystemCore3D({ isActive = true, metrics = null }) {
   // LIVE Mode ONLY: listen to live telemetry WS (strictly filters non-real demo events)
   useEffect(() => {
     if (!isActive || typeof WebSocket === 'undefined') return undefined;
-    const base = getApiBaseUrl();
-    const wsUrl = `${base.replace(/^https:\/\//i, 'wss://').replace(/^http:\/\//i, 'ws://')}/ws/telemetry`;
+    const wsUrl = getWsTelemetryUrl();
     let ws = null;
     let closed = false;
 

@@ -4,34 +4,22 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import inspect
-import os
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from backend.api.auth import validate_auth_configuration
+from backend.api.config import get_allowed_origins
 from backend.api.routes import router
 from backend.api.runtime import runtime
 
 
-def _allowed_origins() -> list[str]:
-    env_origins = os.environ.get("NIDS_ALLOWED_ORIGINS", "").strip()
-    if env_origins:
-        return [o.strip().rstrip("/") for o in env_origins.split(",") if o.strip()]
-    return [
-        "http://127.0.0.1:8081",
-        "http://localhost:8081",
-        "http://127.0.0.1:8005",
-        "http://localhost:8005",
-        "http://localhost:19006",
-        "http://127.0.0.1:19006",
-    ]
-
-
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Initialize DB, load/train ML models, and manage background detection loop."""
+    """Validate config, initialize DB, load ML models, and manage detection loop."""
+    validate_auth_configuration()
     await runtime.startup()
     try:
         yield
@@ -57,10 +45,10 @@ app = FastAPI(**_fastapi_kwargs)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_allowed_origins(),
+    allow_origins=get_allowed_origins(),
     allow_credentials=False,
-    allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "Accept"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept", "Authorization"],
 )
 
 

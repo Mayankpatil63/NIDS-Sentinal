@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -19,7 +20,7 @@ from backend.api.validation import (
     sanitize_search_query,
     validate_severity_param,
 )
-from backend.storage.models import AlertModel, Base, TrafficStatModel
+from backend.storage.models import AlertModel, AllowlistRuleModel, Base, TrafficStatModel
 
 DEFAULT_DB_PATH: Path = Path(__file__).resolve().parent.parent / "nids_sentinel.db"
 
@@ -55,10 +56,29 @@ def get_session_factory() -> async_sessionmaker[AsyncSession]:
 
 
 async def init_db() -> None:
-    """Create database tables if they do not yet exist."""
+    """Create database tables and apply lightweight additive migrations."""
     engine = get_engine()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        if engine.url.get_backend_name() == "sqlite":
+            cols = (await conn.execute(text("PRAGMA table_info(alerts)"))).fetchall()
+            col_names = {row[1] for row in cols}
+            if "alert_status" not in col_names:
+                await conn.execute(
+                    text("ALTER TABLE alerts ADD COLUMN alert_status VARCHAR(24) NOT NULL DEFAULT 'OPEN'")
+                )
+            if "explanation_reasons" not in col_names:
+                await conn.execute(
+                    text("ALTER TABLE alerts ADD COLUMN explanation_reasons JSON NOT NULL DEFAULT '[]'")
+                )
+            if "remediation_steps" not in col_names:
+                await conn.execute(
+                    text("ALTER TABLE alerts ADD COLUMN remediation_steps JSON NOT NULL DEFAULT '[]'")
+                )
+            if "sensor_id" not in col_names:
+                await conn.execute(
+                    text("ALTER TABLE alerts ADD COLUMN sensor_id VARCHAR(64) NOT NULL DEFAULT 'local-sensor'")
+                )
 
 
 async def close_db() -> None:
@@ -98,10 +118,13 @@ def _apply_alert_filters(
     stmt: Any,
     severity: str | None = None,
     search: str | None = None,
+    sensor_id: str | None = None,
 ) -> Any:
     clean_severity = validate_severity_param(severity)
     if clean_severity:
         stmt = stmt.where(AlertModel.severity == clean_severity)
+    if sensor_id:
+        stmt = stmt.where(AlertModel.sensor_id == sensor_id)
     clean_search = sanitize_search_query(search)
     if clean_search:
         escaped = escape_like_pattern(clean_search)
@@ -124,6 +147,7 @@ async def query_alerts(
     limit: int = 50,
     offset: int = 0,
     search: str | None = None,
+    sensor_id: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """Query alerts ordered newest-first with total matching count."""
     factory = get_session_factory()
@@ -132,6 +156,7 @@ async def query_alerts(
             select(func.count()).select_from(AlertModel),
             severity=severity,
             search=search,
+            sensor_id=sensor_id,
         )
         total = int((await session.execute(count_stmt)).scalar_one() or 0)
 
@@ -139,6 +164,7 @@ async def query_alerts(
             select(AlertModel),
             severity=severity,
             search=search,
+            sensor_id=sensor_id,
         )
         items_stmt = (
             items_stmt.order_by(AlertModel.timestamp.desc())
@@ -210,3 +236,73 @@ async def query_recent_stats(limit: int = 60) -> list[dict[str, Any]]:
         )
         rows = (await session.execute(stmt)).scalars().all()
         return [row.to_dict() for row in reversed(rows)]
+
+
+async def prune_old_records(
+    stat_retention_hours: int = 72,
+    alert_retention_days: int = 30,
+) -> dict[str, int]:
+    """Delete expired TrafficStat and Alert rows to bound database growth."""
+    deleted_stats = 0
+    deleted_alerts = 0
+    now = datetime.now(timezone.utc)
+    factory = get_session_factory()
+    async with factory() as session:
+        if stat_retention_hours > 0:
+            stat_cutoff = (now - timedelta(hours=stat_retention_hours)).isoformat()
+            res_stats = await session.execute(
+                delete(TrafficStatModel).where(TrafficStatModel.timestamp < stat_cutoff)
+            )
+            deleted_stats = int(res_stats.rowcount or 0)
+        if alert_retention_days > 0:
+            alert_cutoff = (now - timedelta(days=alert_retention_days)).isoformat()
+            res_alerts = await session.execute(
+                delete(AlertModel).where(AlertModel.timestamp < alert_cutoff)
+            )
+            deleted_alerts = int(res_alerts.rowcount or 0)
+        if deleted_stats or deleted_alerts:
+            await session.commit()
+    return {"stats_deleted": deleted_stats, "alerts_deleted": deleted_alerts}
+
+
+async def update_alert_status(alert_id: str, status: str) -> dict[str, Any] | None:
+    """Update analyst triage status on a persisted alert."""
+    factory = get_session_factory()
+    async with factory() as session:
+        row = await session.get(AlertModel, alert_id)
+        if row is None:
+            return None
+        row.alert_status = status
+        await session.commit()
+        await session.refresh(row)
+        return row.to_dict()
+
+
+async def list_allowlist_rules() -> list[dict[str, Any]]:
+    """Return all allowlist suppression rules ordered newest-first."""
+    factory = get_session_factory()
+    async with factory() as session:
+        stmt = select(AllowlistRuleModel).order_by(AllowlistRuleModel.created_at.desc())
+        rows = (await session.execute(stmt)).scalars().all()
+        return [row.to_dict() for row in rows]
+
+
+async def create_allowlist_rule(rule: dict[str, Any]) -> dict[str, Any]:
+    """Persist a new allowlist suppression rule."""
+    factory = get_session_factory()
+    async with factory() as session:
+        row = AllowlistRuleModel(**rule)
+        session.add(row)
+        await session.commit()
+        return row.to_dict()
+
+
+async def delete_allowlist_rule(rule_id: str) -> bool:
+    """Delete an allowlist rule by ID, returning True if a row was removed."""
+    factory = get_session_factory()
+    async with factory() as session:
+        res = await session.execute(
+            delete(AllowlistRuleModel).where(AllowlistRuleModel.id == rule_id)
+        )
+        await session.commit()
+        return bool(res.rowcount and res.rowcount > 0)

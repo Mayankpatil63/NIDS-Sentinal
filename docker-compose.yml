@@ -1,0 +1,44 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    env_file:
+      - .env
+    environment:
+      NIDS_DB_URL: ${NIDS_DB_URL:-sqlite+aiosqlite:////data/nids_sentinel.db}
+      NIDS_AUTH_ENABLED: ${NIDS_AUTH_ENABLED:-true}
+      NIDS_ALLOW_PUBLIC_VIEWER: ${NIDS_ALLOW_PUBLIC_VIEWER:-true}
+      NIDS_ALLOW_LIVE_CAPTURE: ${NIDS_ALLOW_LIVE_CAPTURE:-false}
+    volumes:
+      - nids_data:/data
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    env_file:
+      - .env
+    environment:
+      NIDS_WEB_HOST: 0.0.0.0
+      NIDS_WEB_PORT: 8081
+      NIDS_API_ORIGIN: http://backend:8005
+      NIDS_CSP_CONNECT_SRC: ${NIDS_CSP_CONNECT_SRC:-'self' ws: wss:}
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:1.27-alpine
+    ports:
+      - "${NIDS_PUBLIC_PORT:-80}:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - web
+    restart: unless-stopped
+
+volumes:
+  nids_data:

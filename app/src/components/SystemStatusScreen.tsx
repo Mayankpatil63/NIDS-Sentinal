@@ -9,6 +9,7 @@ import {
   Wrench,
 } from "lucide-react-native";
 import GlitchText from "@/components/GlitchText";
+import { getApiBaseUrl } from "@/lib/api";
 
 export type SystemSiteStatus =
   | "offline"
@@ -50,7 +51,7 @@ const STATUS_META: Record<
     code: "HTTP 503 · CORE UNREACHABLE",
     title: "SYSTEM OFFLINE",
     subtitle:
-      "The NIDS Sentinel detection engine and telemetry WebSocket at 127.0.0.1:8005 are currently unreachable. Polling automatically for recovery.",
+      "The NIDS Sentinel detection engine and telemetry WebSocket are currently unreachable. Polling automatically for recovery.",
     accent: "#FCA5A5",
     bgBadge: "rgba(239, 68, 68, 0.18)",
     borderBadge: "rgba(239, 68, 68, 0.65)",
@@ -285,6 +286,9 @@ export function SystemStatusScreen({
               </Pressable>
             ) : null}
           </View>
+          <Text className="mt-3 font-mono text-[11px] font-bold text-[#94A3B8]">
+            API ENDPOINT: {getApiBaseUrl()}
+          </Text>
         </View>
       </LinearGradient>
     </View>

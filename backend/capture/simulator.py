@@ -13,6 +13,7 @@ VALID_SCENARIOS: tuple[str, ...] = (
     "port_scan",
     "icmp_sweep",
     "sqli",
+    "brute_force",
     "mixed",
     "stop",
 )
@@ -230,6 +231,31 @@ class TrafficSimulator:
             )
         return events
 
+    def _brute_force_burst(self, ts: float, count: int = 12) -> list[PacketEvent]:
+        events: list[PacketEvent] = []
+        for idx in range(count):
+            events.append(
+                PacketEvent(
+                    timestamp=ts + idx * 0.08,
+                    src_ip="198.51.100.88",
+                    dst_ip="10.0.1.22",
+                    src_port=self._rng.randint(46000, 61000),
+                    dst_port=22,
+                    protocol="tcp",
+                    service="ssh",
+                    flags="RSTO" if idx % 3 != 0 else "REJ",
+                    length=420,
+                    payload_hints={
+                        "duration": 2.5,
+                        "dst_bytes": 180,
+                        "hot": 4,
+                        "num_failed_logins": min(6, 1 + idx // 2),
+                        "logged_in": 0,
+                    },
+                )
+            )
+        return events
+
     def generate_burst(
         self,
         scenario: str | None = None,
@@ -256,6 +282,9 @@ class TrafficSimulator:
             return self._icmp_sweep_burst(ts, hosts=24)
         if active_scenario == "sqli":
             return self._sqli_burst(ts, count=max(4, int(round(6 * active_rate))))
+        if active_scenario == "brute_force":
+            n_bf = max(10, int(round(12 * min(active_rate, 3.0))))
+            return self._brute_force_burst(ts, count=n_bf)
         if active_scenario == "mixed":
             events = self._normal_burst(ts, count=max(3, int(round(4 * active_rate))))
             phase = self._tick % 5

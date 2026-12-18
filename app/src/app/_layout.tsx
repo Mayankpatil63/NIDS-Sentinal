@@ -1,5 +1,5 @@
 import "../../global.css";
-import React, { Component, useState } from "react";
+import React, { Component, useEffect, useState } from "react";
 import { Platform, View } from "react-native";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Tabs } from "expo-router";
@@ -9,6 +9,7 @@ import {
   SafeAreaProvider,
   initialWindowMetrics,
 } from "react-native-safe-area-context";
+import { AuthGateOverlay, AuthLoginModal } from "@/components/AuthPanel";
 import GradientASCII from "@/components/GradientASCII";
 import {
   SystemStatusScreen,
@@ -47,6 +48,11 @@ class RootErrorBoundary extends Component<
 function SiteWideStatusGuard() {
   const previewStatusMode = useNidsStore((s) => s.previewStatusMode);
   const setPreviewStatusMode = useNidsStore((s) => s.setPreviewStatusMode);
+  const authLoaded = useNidsStore((s) => s.authLoaded);
+  const authEnabled = useNidsStore((s) => s.authEnabled);
+  const allowPublicViewer = useNidsStore((s) => s.allowPublicViewer);
+  const authenticated = useNidsStore((s) => s.authenticated);
+  const loadAuthSession = useNidsStore((s) => s.loadAuthSession);
   const [degradedAcked, setDegradedAcked] = useState(false);
 
   const healthQuery = useQuery({
@@ -55,6 +61,12 @@ function SiteWideStatusGuard() {
     refetchInterval: 6000,
     retry: 1,
   });
+
+  useEffect(() => {
+    if (healthQuery.data) {
+      void loadAuthSession();
+    }
+  }, [healthQuery.data, loadAuthSession]);
 
   if (previewStatusMode) {
     return (
@@ -94,7 +106,12 @@ function SiteWideStatusGuard() {
     }
   }
 
-  if (!liveStatus) return null;
+  if (!liveStatus) {
+    if (authLoaded && authEnabled && !allowPublicViewer && !authenticated) {
+      return <AuthGateOverlay />;
+    }
+    return <AuthLoginModal />;
+  }
 
   return (
     <SystemStatusScreen

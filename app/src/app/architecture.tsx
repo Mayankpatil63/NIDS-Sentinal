@@ -1,14 +1,16 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
 import { useIsFocused } from "@react-navigation/native";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, {
   Circle,
@@ -41,12 +43,25 @@ import {
 import type { ComponentType } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import ArchitectureLiveVisualizer from "@/components/ArchitectureLiveVisualizer";
+import ArchitectureModelDiagnostics from "@/components/ArchitectureModelDiagnostics";
+import ArchitectureRuleAndAllowlistPanel from "@/components/ArchitectureRuleAndAllowlistPanel";
 import ElectricLogo from "@/components/ElectricLogo";
 import GlitchText from "@/components/GlitchText";
-import SystemCore3D from "@/components/SystemCore3D";
-import { fetchHealthStatus, fetchModelMetrics } from "@/lib/api";
+import {
+  fetchDetectionRules,
+  fetchHealthStatus,
+  fetchModelMetrics,
+  fetchRetrainStatus,
+  fetchSensors,
+  fetchSystemProfile,
+  postCaptureMode,
+  triggerModelRetrain,
+  updateRuleThresholds,
+  uploadDatasetFile,
+} from "@/lib/api";
 import { formatCompactNumber, formatPercent } from "@/lib/format";
 import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
+import { useNidsStore } from "@/store/useNidsStore";
 
 interface StageSpec {
   id: string;
@@ -171,30 +186,66 @@ const PIPELINE_STAGES: StageSpec[] = [
   },
 ];
 
-const RULE_TABLE = [
+import type { DetectionRuleSpec, RuleThresholdKey } from "@/types/nids";
+
+const RULE_COLOR_MAP: Record<string, string> = {
+  SYN_FLOOD: "#FCA5A5",
+  SQLI_SIGNATURE: "#F87171",
+  BRUTE_FORCE: "#FB923C",
+  PORT_SCAN: "#FCD34D",
+  ICMP_SWEEP: "#67E8F9",
+};
+
+const DEFAULT_RULES: DetectionRuleSpec[] = [
   {
     rule: "SYN_FLOOD",
     severity: "CRITICAL",
     family: "DoS",
-    window: "5s",
-    threshold: "> 50 unacked SYNs (S0/SH) per src or target; decremented by matching ACK/SF",
-    color: "#FCA5A5",
+    window_sec: 5,
+    threshold: 50,
+    threshold_key: "syn_flood_threshold",
+    description: "> 50 unacked SYNs (S0/SH) per src or target; decremented by matching ACK/SF",
+    hits: 0,
+  },
+  {
+    rule: "SQLI_SIGNATURE",
+    severity: "CRITICAL",
+    family: "R2L",
+    window_sec: 0,
+    threshold: null,
+    threshold_key: null,
+    description: "Payload regex match for UNION SELECT, OR '1'='1, DROP TABLE, SLEEP(), or --",
+    hits: 0,
+  },
+  {
+    rule: "BRUTE_FORCE",
+    severity: "HIGH",
+    family: "R2L",
+    window_sec: 15,
+    threshold: 8,
+    threshold_key: "brute_force_threshold",
+    description: "> 8 auth-port retries/HTTP 401/403 in 15s (or >= 5 failed logins)",
+    hits: 0,
   },
   {
     rule: "PORT_SCAN",
     severity: "HIGH",
     family: "Probe",
-    window: "10s",
-    threshold: "> 15 distinct destination ports contacted from a single source IP",
-    color: "#FCD34D",
+    window_sec: 10,
+    threshold: 15,
+    threshold_key: "port_scan_threshold",
+    description: "> 15 distinct destination ports contacted from a single source IP",
+    hits: 0,
   },
   {
     rule: "ICMP_SWEEP",
     severity: "MEDIUM",
     family: "Probe",
-    window: "10s",
-    threshold: "> 12 distinct destination IPs probed via ICMP from a single source IP",
-    color: "#67E8F9",
+    window_sec: 10,
+    threshold: 12,
+    threshold_key: "icmp_sweep_threshold",
+    description: "> 12 distinct destination IPs probed via ICMP from a single source IP",
+    hits: 0,
   },
 ];
 
@@ -431,8 +482,46 @@ function TopologyDiagram({
   );
 }
 
+function UtilizationBar({
+  label,
+  value,
+  max,
+  color,
+  unit = "",
+}: {
+  label: string;
+  value: number;
+  max: number;
+  color: string;
+  unit?: string;
+}) {
+  const safeMax = Math.max(1, max);
+  const ratio = Math.min(1, Math.max(0, value / safeMax));
+  const pct = Math.round(ratio * 100);
+  return (
+    <View className="mt-2 gap-1">
+      <View className="flex-row items-center justify-between">
+        <Text className="font-mono text-[11px] font-semibold text-[#CBD5E1]">
+          {label}
+        </Text>
+        <Text className="font-mono text-[11px] font-bold" style={{ color }}>
+          {formatCompactNumber(value)} / {formatCompactNumber(safeMax)}
+          {unit ? ` ${unit}` : ""} ({pct}%)
+        </Text>
+      </View>
+      <View className="h-1.5 w-full overflow-hidden rounded-full bg-[#0F172A]">
+        <View
+          className="h-full rounded-full"
+          style={{ width: `${Math.max(pct, value > 0 ? 4 : 0)}%`, backgroundColor: color }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function ArchitectureScreen() {
   const isFocused = useIsFocused();
+  const queryClient = useQueryClient();
   const { width } = useWindowDimensions();
   const isWide = width >= 920;
   const [selectedId, setSelectedId] = useState<string>("capture");
@@ -440,11 +529,35 @@ export default function ArchitectureScreen() {
   const [selectedSafeguard, setSelectedSafeguard] = useState<string | null>(null);
   const [dualTrackTab, setDualTrackTab] = useState<"rules" | "neural" | "fusion">("fusion");
   const [showHeaderInspector, setShowHeaderInspector] = useState(false);
+  const [uploadedDataset, setUploadedDataset] = useState<{
+    filename: string;
+    rows: number;
+  } | null>(null);
+  const [fastRetrainMode, setFastRetrainMode] = useState(true);
+  const [retrainMessage, setRetrainMessage] = useState<string | null>(null);
+  const [isRetrainSubmitting, setIsRetrainSubmitting] = useState(false);
+  const [selectedInterface, setSelectedInterface] = useState<string>("");
+  const [isSwitchingInterface, setIsSwitchingInterface] = useState(false);
+  const [interfaceMessage, setInterfaceMessage] = useState<string | null>(null);
+  const [thresholdDrafts, setThresholdDrafts] = useState<Record<string, string>>({});
+  const [ruleTuningMessage, setRuleTuningMessage] = useState<string | null>(null);
+
+  const authEnabled = useNidsStore((s) => s.authEnabled);
+  const userRole = useNidsStore((s) => s.userRole);
+  const openLoginModal = useNidsStore((s) => s.openLoginModal);
+  const isReadOnly = authEnabled && userRole !== "admin";
 
   const healthQuery = useQuery({
     queryKey: ["system-health"],
     queryFn: fetchHealthStatus,
     refetchInterval: 10000,
+    enabled: isFocused,
+  });
+
+  const systemProfileQuery = useQuery({
+    queryKey: ["system-profile"],
+    queryFn: fetchSystemProfile,
+    refetchInterval: 3000,
     enabled: isFocused,
   });
 
@@ -455,11 +568,162 @@ export default function ArchitectureScreen() {
     enabled: isFocused,
   });
 
+  const rulesQuery = useQuery({
+    queryKey: ["detection-rules"],
+    queryFn: fetchDetectionRules,
+    refetchInterval: 5000,
+    enabled: isFocused,
+  });
+
+  const sensorsQuery = useQuery({
+    queryKey: ["sensor-fleet"],
+    queryFn: fetchSensors,
+    refetchInterval: 5000,
+    enabled: isFocused,
+  });
+
+  const retrainStatusQuery = useQuery({
+    queryKey: ["model-retrain-status"],
+    queryFn: fetchRetrainStatus,
+    enabled: isFocused,
+    refetchInterval: (q) => (q.state.data?.state === "running" ? 1000 : 15000),
+  });
+
+  const retrainState = retrainStatusQuery.data;
+
+  useEffect(() => {
+    if (retrainState?.state === "completed") {
+      void metricsQuery.refetch();
+      void healthQuery.refetch();
+      void queryClient.invalidateQueries({ queryKey: ["training-history"] });
+    }
+  }, [healthQuery, metricsQuery, queryClient, retrainState?.completed_at, retrainState?.state]);
+
+  useEffect(() => {
+    const activeIface = systemProfileQuery.data?.capture_interface;
+    if (activeIface && activeIface !== "protected" && activeIface !== "auto/default" && !selectedInterface) {
+      setSelectedInterface(activeIface.startsWith("auto/all") ? "all" : activeIface);
+    }
+  }, [selectedInterface, systemProfileQuery.data?.capture_interface]);
+
+  const handleSwitchInterface = async () => {
+    if (isReadOnly) {
+      openLoginModal();
+      return;
+    }
+    const targetIface = selectedInterface.trim() || systemProfileQuery.data?.available_interfaces?.[0]?.name;
+    if (!targetIface) return;
+    setIsSwitchingInterface(true);
+    setInterfaceMessage(null);
+    try {
+      const res = await postCaptureMode("live", targetIface);
+      setInterfaceMessage(
+        res.fallback_reason
+          ? `Fallback to ${res.mode}: ${res.fallback_reason}`
+          : `Live capture switched to ${res.interface ?? targetIface}`
+      );
+      void systemProfileQuery.refetch();
+      void healthQuery.refetch();
+    } catch (err) {
+      setInterfaceMessage(
+        err instanceof Error ? err.message : "Failed to switch capture interface."
+      );
+    } finally {
+      setIsSwitchingInterface(false);
+    }
+  };
+
+  const handlePickAndUploadCsv = () => {
+    if (isReadOnly) {
+      openLoginModal();
+      return;
+    }
+    if (Platform.OS !== "web" || typeof document === "undefined") return;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".csv,.txt";
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      setIsRetrainSubmitting(true);
+      setRetrainMessage(null);
+      try {
+        const res = await uploadDatasetFile(file);
+        setUploadedDataset({ filename: res.filename, rows: res.rows });
+        setRetrainMessage(
+          `Uploaded ${res.filename} (${res.rows} rows). Ready to retrain.`
+        );
+      } catch (err) {
+        setRetrainMessage(
+          err instanceof Error ? err.message : "Dataset upload failed."
+        );
+      } finally {
+        setIsRetrainSubmitting(false);
+      }
+    };
+    input.click();
+  };
+
+  const handleStartRetrain = async () => {
+    if (isReadOnly) {
+      openLoginModal();
+      return;
+    }
+    setIsRetrainSubmitting(true);
+    setRetrainMessage(null);
+    try {
+      await triggerModelRetrain(uploadedDataset?.filename ?? null, fastRetrainMode);
+      setRetrainMessage(
+        fastRetrainMode
+          ? "Fast retrain started (6 CNN epochs / 25k stratified cap). Hot-reload runs on completion."
+          : "Full retrain started (up to 14 CNN epochs / full dataset). Hot-reload runs on completion."
+      );
+      void retrainStatusQuery.refetch();
+    } catch (err) {
+      setRetrainMessage(
+        err instanceof Error ? err.message : "Failed to start model retraining."
+      );
+    } finally {
+      setIsRetrainSubmitting(false);
+    }
+  };
+
   const activeStage =
     PIPELINE_STAGES.find((stage) => stage.id === selectedId) ?? PIPELINE_STAGES[0];
   const health = healthQuery.data;
+  const sysProfile = systemProfileQuery.data;
+  const liveCounters = sysProfile?.live_counters;
+  const pipelineCaps = sysProfile?.pipeline_caps;
   const metrics = metricsQuery.data;
+  const activeRules = rulesQuery.data?.items?.length ? rulesQuery.data.items : DEFAULT_RULES;
+  const sensors = sensorsQuery.data?.items ?? [];
   const hasSystemIssue = healthQuery.isError || metricsQuery.isError;
+
+  const handleSaveRuleThreshold = async (
+    ruleName: string,
+    key: RuleThresholdKey
+  ) => {
+    if (isReadOnly) {
+      openLoginModal();
+      return;
+    }
+    const raw = (thresholdDrafts[ruleName] ?? "").trim();
+    const parsed = Number(raw);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      setRuleTuningMessage("Threshold must be a positive integer >= 1.");
+      return;
+    }
+    setRuleTuningMessage(null);
+    try {
+      await updateRuleThresholds({ [key]: parsed });
+      setRuleTuningMessage(`Updated ${ruleName} threshold to ${parsed}.`);
+      void rulesQuery.refetch();
+    } catch (err) {
+      setRuleTuningMessage(
+        err instanceof Error ? err.message : "Failed to update rule threshold."
+      );
+    }
+  };
 
   return (
     <SafeAreaView
@@ -597,13 +861,15 @@ export default function ArchitectureScreen() {
           {showHeaderInspector ? (
             <View className="flex-row flex-wrap items-center justify-between gap-2 border-t border-[#334155] bg-[#060912]/90 px-4 py-2.5">
               <Text className="font-mono text-xs font-bold text-[#67E8F9]">
-                Capture: {(health?.mode ?? "idle").toUpperCase()} · Models:{" "}
+                Capture: {(health?.mode ?? "idle").toUpperCase()} · NIC:{" "}
+                {sysProfile?.capture_interface ?? "auto/default"} · Models:{" "}
                 {health?.models_loaded ? "RF + 1D-CNN + IsoForest Ready" : "Checking"}
               </Text>
               <Pressable
                 onPress={() => {
                   void healthQuery.refetch();
                   void metricsQuery.refetch();
+                  void systemProfileQuery.refetch();
                 }}
                 accessibilityRole="button"
                 style={SURFACE_NESTED_STYLE}
@@ -615,10 +881,87 @@ export default function ArchitectureScreen() {
               </Pressable>
             </View>
           ) : null}
-        </View>
 
-        {/* Start of Architecture: Interactive 3D User Host Holographic Core & Live Damage Topology */}
-        <SystemCore3D isActive={isFocused} metrics={metrics} />
+          {/* Live Telemetry Summary & Capture NIC Switcher */}
+          <View className="gap-2.5 border-t border-[#1E293B] bg-[#050811]/85 px-4 py-3">
+            <View className="flex-row flex-wrap items-center justify-between gap-2">
+              <View className="flex-row flex-wrap items-center gap-3">
+                <Text className="font-mono text-xs font-bold text-[#67E8F9]">
+                  NIC: {sysProfile?.capture_interface ?? "auto/default"}
+                </Text>
+                <Text className="font-mono text-xs text-[#CBD5E1]">
+                  {liveCounters
+                    ? `${liveCounters.packets_per_sec.toFixed(1)} pkt/s · ${(
+                        liveCounters.bytes_per_sec / 1024
+                      ).toFixed(1)} KB/s · ${liveCounters.active_flows} active flows`
+                    : "Polling live counters..."}
+                </Text>
+                {liveCounters ? (
+                  <Text className="font-mono text-xs font-semibold text-[#6EE7B7]">
+                    Avg Conf: {formatPercent(liveCounters.avg_confidence)}
+                  </Text>
+                ) : null}
+              </View>
+
+              {!isReadOnly && (sysProfile?.available_interfaces?.length ?? 0) > 0 ? (
+                <Pressable
+                  onPress={() => void handleSwitchInterface()}
+                  disabled={isSwitchingInterface}
+                  accessibilityRole="button"
+                  accessibilityLabel="Switch live capture NIC interface"
+                  className="rounded-lg border border-[#06B6D4]/60 bg-[#06B6D4]/20 px-3 py-1"
+                  style={{ opacity: isSwitchingInterface ? 0.6 : 1 }}
+                >
+                  <Text className="text-xs font-bold text-[#67E8F9]">
+                    {isSwitchingInterface ? "Switching NIC..." : "Switch Live NIC"}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+
+            {!isReadOnly && (sysProfile?.available_interfaces?.length ?? 0) > 0 ? (
+              <View className="flex-row flex-wrap items-center gap-1.5">
+                {sysProfile?.available_interfaces?.slice(0, 8).map((iface) => {
+                  const currentCap = sysProfile.capture_interface.startsWith("auto/all")
+                    ? "all"
+                    : sysProfile.capture_interface;
+                  const activeSelection = (selectedInterface || currentCap) === iface.name;
+                  return (
+                    <Pressable
+                      key={iface.name}
+                      onPress={() => setSelectedInterface(iface.name)}
+                      accessibilityRole="button"
+                      className="rounded-lg border px-2.5 py-1"
+                      style={{
+                        backgroundColor: activeSelection
+                          ? "rgba(6, 182, 212, 0.20)"
+                          : SOC_COLORS.bgNested,
+                        borderColor: activeSelection
+                          ? "#22D3EE"
+                          : SOC_COLORS.borderSubtle,
+                      }}
+                    >
+                      <Text
+                        className="font-mono text-[11px] font-bold"
+                        style={{ color: activeSelection ? "#67E8F9" : "#CBD5E1" }}
+                      >
+                        {iface.name === "all"
+                          ? "All Active (Wi-Fi + Ethernet + Hotspot)"
+                          : `${iface.name}${iface.ip ? ` (${iface.ip})` : ""}`}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            ) : null}
+
+            {interfaceMessage ? (
+              <Text className="font-mono text-xs text-[#FCD34D]">
+                {interfaceMessage}
+              </Text>
+            ) : null}
+          </View>
+        </View>
 
         {/* Interactive Pipeline Topology + 5 Stage Selector */}
         <LinearGradient
@@ -643,6 +986,17 @@ export default function ArchitectureScreen() {
             {PIPELINE_STAGES.map((stage, idx) => {
               const selected = stage.id === activeStage.id;
               const Icon = stage.icon;
+              const stageMetric = !liveCounters
+                ? null
+                : stage.id === "capture"
+                  ? `Q ${liveCounters.scapy_queue_len}/${pipelineCaps?.scapy_queue_max ?? 2000}`
+                  : stage.id === "features"
+                    ? `${liveCounters.flow_window_len}/${pipelineCaps?.flow_deque_max ?? 4000} ev`
+                    : stage.id === "detection"
+                      ? `${liveCounters.rule_tracked_events} tracked`
+                      : stage.id === "correlator"
+                        ? `${liveCounters.dedup_cache_len} dedup`
+                        : `${formatCompactNumber(liveCounters.total_alerts)} alerts`;
               return (
                 <React.Fragment key={stage.id}>
                   <Pressable
@@ -679,6 +1033,14 @@ export default function ArchitectureScreen() {
                     <Text className="mt-0.5 text-xs font-medium text-[#CBD5E1]">
                       {stage.subtitle}
                     </Text>
+                    {stageMetric ? (
+                      <Text
+                        className="mt-2 font-mono text-[11px] font-bold"
+                        style={{ color: stage.accent }}
+                      >
+                        {stageMetric}
+                      </Text>
+                    ) : null}
                   </Pressable>
 
                   {idx < PIPELINE_STAGES.length - 1 ? (
@@ -972,8 +1334,10 @@ export default function ArchitectureScreen() {
                   Tap rule to expand
                 </Text>
               </View>
-              {RULE_TABLE.map((item) => {
+              {activeRules.map((item) => {
                 const isOpen = selectedRule === item.rule;
+                const ruleColor = RULE_COLOR_MAP[item.rule] ?? "#67E8F9";
+                const windowLabel = item.window_sec > 0 ? `${item.window_sec}s` : "Per-pkt";
                 return (
                   <Pressable
                     key={item.rule}
@@ -985,34 +1349,233 @@ export default function ArchitectureScreen() {
                       backgroundColor: isOpen
                         ? SOC_COLORS.bgSurfaceHover
                         : SOC_COLORS.bgNested,
-                      borderColor: isOpen ? item.color : SOC_COLORS.borderSubtle,
+                      borderColor: isOpen ? ruleColor : SOC_COLORS.borderSubtle,
                     }}
                   >
-                    <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center justify-between gap-2">
                       <Text
                         className="text-[13px] font-extrabold tracking-wide"
-                        style={{ color: item.color }}
+                        style={{ color: ruleColor }}
                       >
                         {item.rule} · {item.severity}
                       </Text>
-                      <Text className="text-xs font-semibold text-[#CBD5E1]">
-                        {item.family} ({item.window})
-                      </Text>
+                      <View className="flex-row items-center gap-2">
+                        <Text className="font-mono text-[11px] font-bold text-[#6EE7B7]">
+                          {item.hits} hits
+                        </Text>
+                        <Text className="text-xs font-semibold text-[#CBD5E1]">
+                          {item.family} ({windowLabel})
+                        </Text>
+                      </View>
                     </View>
                     <Text className="mt-1 text-xs leading-5 text-[#E2E8F0]">
-                      {item.threshold}
+                      {item.description}
                     </Text>
                     {isOpen ? (
-                      <Text className="mt-2 border-t border-[#334155] pt-2 font-mono text-xs text-[#67E8F9]">
-                        Evaluated in backend/detection/rules.py · Deduplicated per (src_ip, family, rule) over 2.5s cooldown.
-                      </Text>
+                      <View className="mt-2 gap-2 border-t border-[#334155] pt-2">
+                        <Text className="font-mono text-xs text-[#67E8F9]">
+                          Evaluated in backend/detection/rules.py · Deduplicated per (src_ip, family, rule) over 2.5s cooldown.
+                        </Text>
+                        {item.threshold_key && item.threshold !== null ? (
+                          <View className="flex-row flex-wrap items-center gap-2">
+                            <Text className="font-mono text-[11px] text-[#CBD5E1]">
+                              Threshold:
+                            </Text>
+                            <TextInput
+                              value={
+                                thresholdDrafts[item.rule] ?? String(item.threshold)
+                              }
+                              onChangeText={(txt) =>
+                                setThresholdDrafts((prev) => ({
+                                  ...prev,
+                                  [item.rule]: txt,
+                                }))
+                              }
+                              keyboardType="numeric"
+                              editable={!isReadOnly}
+                              className="w-20 rounded-lg border border-[#334155] bg-[#040812] px-2.5 py-1 font-mono text-xs text-[#F8FAFC]"
+                            />
+                            <Pressable
+                              onPress={() =>
+                                void handleSaveRuleThreshold(
+                                  item.rule,
+                                  item.threshold_key!
+                                )
+                              }
+                              accessibilityRole="button"
+                              className="rounded-lg border border-[#10B981]/60 bg-[#10B981]/20 px-2.5 py-1"
+                            >
+                              <Text className="text-[11px] font-bold text-[#6EE7B7]">
+                                {isReadOnly ? "Admin Sign In" : "Apply"}
+                              </Text>
+                            </Pressable>
+                          </View>
+                        ) : null}
+                      </View>
                     ) : null}
                   </Pressable>
                 );
               })}
+              {ruleTuningMessage ? (
+                <Text className="font-mono text-xs text-[#67E8F9]">
+                  {ruleTuningMessage}
+                </Text>
+              ) : null}
             </View>
           </LinearGradient>
         </View>
+
+        {/* Model Confusion Matrix, Training Curves & Dataset Catalog */}
+        <ArchitectureModelDiagnostics metrics={metrics} isFocused={isFocused} />
+
+        {/* Allowlist False-Positive Suppression Manager */}
+        <ArchitectureRuleAndAllowlistPanel
+          isFocused={isFocused}
+          isReadOnly={isReadOnly}
+          onRequestLogin={openLoginModal}
+        />
+
+        {/* Admin Custom Dataset Upload & Hot-Reload Retraining */}
+        <LinearGradient
+          colors={["rgba(11, 16, 29, 0.95)", "rgba(7, 11, 20, 0.98)"]}
+          style={{
+            borderColor: SOC_COLORS.borderSubtle,
+            borderTopColor: SOC_COLORS.borderSpecularTop,
+          }}
+          className="rounded-2xl border p-4"
+        >
+          <View className="flex-row flex-wrap items-center justify-between gap-2.5">
+            <View className="flex-row items-center gap-2">
+              <Database size={18} color="#6EE7B7" />
+              <Text className="text-[15px] font-bold text-[#F8FAFC]">
+                Dataset Upload &amp; Hot-Reload Retraining
+              </Text>
+            </View>
+            <Text className="font-mono text-xs font-bold uppercase text-[#67E8F9]">
+              Status: {retrainState?.state ?? "idle"}
+              {retrainState?.stage ? ` · ${retrainState.stage}` : ""}
+              {retrainState?.elapsed_sec ? ` (${retrainState.elapsed_sec.toFixed(1)}s)` : ""}
+              {retrainState?.state === "running" && retrainState?.eta_sec != null
+                ? ` · ETA ~${Math.round(retrainState.eta_sec)}s`
+                : ""}
+            </Text>
+          </View>
+
+          <Text className="mt-1.5 text-xs leading-5 text-[#CBD5E1]">
+            Upload a validated CSV/TXT flow dataset (NSL-KDD, UNSW-NB15, or CIC-style aliases)
+            and retrain the Random Forest, Isolation Forest, and 1D-CNN ensemble with zero-downtime
+            hot-reload (CUDA auto-enabled, batch 1024, early stopping patience 3).
+          </Text>
+
+          {retrainState?.state === "running" ? (
+            <View style={SURFACE_NESTED_STYLE} className="mt-3 rounded-xl border p-3">
+              <View className="flex-row flex-wrap items-center justify-between gap-2">
+                <Text className="font-mono text-xs font-bold text-[#6EE7B7]">
+                  {retrainState.stage ?? "Running"} ({Math.round(retrainState.progress_pct ?? 0)}%)
+                </Text>
+                <Text className="font-mono text-xs text-[#CBD5E1]">
+                  Elapsed {retrainState.elapsed_sec.toFixed(1)}s
+                  {retrainState.eta_sec != null
+                    ? ` · ETA ~${Math.max(1, Math.round(retrainState.eta_sec))}s`
+                    : " · Estimating ETA..."}
+                </Text>
+              </View>
+              <View className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#0F172A]">
+                <View
+                  className="h-full rounded-full bg-[#10B981]"
+                  style={{
+                    width: `${Math.min(100, Math.max(4, retrainState.progress_pct ?? 4))}%`,
+                  }}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          <View className="mt-3 flex-row flex-wrap items-center gap-2">
+            {[
+              {
+                fast: true,
+                label: "Fast Retrain (6 ep / 25k sample)",
+              },
+              {
+                fast: false,
+                label: "Full Retrain (14 ep / full set)",
+              },
+            ].map((opt) => {
+              const selected = fastRetrainMode === opt.fast;
+              return (
+                <Pressable
+                  key={String(opt.fast)}
+                  onPress={() => setFastRetrainMode(opt.fast)}
+                  disabled={isRetrainSubmitting || retrainState?.state === "running"}
+                  accessibilityRole="button"
+                  className="rounded-lg border px-2.5 py-1.5"
+                  style={{
+                    backgroundColor: selected
+                      ? "rgba(16, 185, 129, 0.18)"
+                      : SOC_COLORS.bgNested,
+                    borderColor: selected ? "#10B981" : SOC_COLORS.borderSubtle,
+                  }}
+                >
+                  <Text
+                    className="font-mono text-[11px] font-bold"
+                    style={{ color: selected ? "#6EE7B7" : "#CBD5E1" }}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View className="mt-3 flex-row flex-wrap items-center gap-2.5">
+            {Platform.OS === "web" ? (
+              <Pressable
+                onPress={handlePickAndUploadCsv}
+                disabled={isRetrainSubmitting || retrainState?.state === "running"}
+                accessibilityRole="button"
+                accessibilityLabel="Upload custom CSV dataset"
+                style={SURFACE_NESTED_STYLE}
+                className="min-h-[38px] flex-row items-center gap-2 rounded-xl border px-3.5 py-1.5"
+              >
+                <Text className="text-xs font-bold text-[#67E8F9]">
+                  {uploadedDataset
+                    ? `Uploaded: ${uploadedDataset.filename} (${uploadedDataset.rows} rows)`
+                    : "Upload CSV / TXT Dataset"}
+                </Text>
+              </Pressable>
+            ) : null}
+
+            <Pressable
+              onPress={() => void handleStartRetrain()}
+              disabled={isRetrainSubmitting || retrainState?.state === "running"}
+              accessibilityRole="button"
+              accessibilityLabel="Retrain and hot-reload detection models"
+              className="min-h-[38px] flex-row items-center gap-2 rounded-xl border border-[#10B981]/60 bg-[#10B981]/20 px-3.5 py-1.5"
+              style={{
+                opacity:
+                  isRetrainSubmitting || retrainState?.state === "running" ? 0.6 : 1,
+              }}
+            >
+              <Text className="text-xs font-bold text-[#6EE7B7]">
+                {retrainState?.state === "running"
+                  ? "Retraining & Reloading..."
+                  : isReadOnly
+                    ? "Admin Sign In to Retrain"
+                    : "Retrain & Hot-Reload Models"}
+              </Text>
+            </Pressable>
+          </View>
+
+          {retrainMessage || retrainState?.error ? (
+            <Text
+              className="mt-2.5 text-xs font-medium"
+              style={{ color: retrainState?.error ? "#FCA5A5" : "#6EE7B7" }}
+            >
+              {retrainState?.error || retrainMessage}
+            </Text>
+          ) : null}
+        </LinearGradient>
 
         {/* Interactive System Safeguards & Transport Strip */}
         <LinearGradient
@@ -1041,27 +1604,58 @@ export default function ArchitectureScreen() {
                 title: "Bounded Memory State",
                 color: "#67E8F9",
                 summary:
-                  "Hard caps across all buffers: Scapy queue (2,000), flow deque (4,000), rule deques (1,000/key, 2,048 keys), and stats history (120 ticks).",
+                  `Hard caps protect RAM: Scapy queue (${pipelineCaps?.scapy_queue_max ?? 2000}), flow window (${pipelineCaps?.flow_deque_max ?? 4000} / ${pipelineCaps?.flow_window_sec ?? 10}s), and cooldown dedup (${pipelineCaps?.dedup_cooldown_sec ?? 2.5}s).`,
                 detail:
                   "Prevents unbounded RAM growth during high-rate packet bursts or synthetic stress tests.",
+                bars: liveCounters
+                  ? [
+                      {
+                        label: "Scapy Packet Queue",
+                        value: liveCounters.scapy_queue_len,
+                        max: pipelineCaps?.scapy_queue_max ?? 2000,
+                      },
+                      {
+                        label: "Flow Sliding Window",
+                        value: liveCounters.flow_window_len,
+                        max: pipelineCaps?.flow_deque_max ?? 4000,
+                      },
+                    ]
+                  : [],
               },
               {
                 id: "sqlite",
                 title: "SQLite + Async Persistence",
                 color: "#6EE7B7",
-                summary:
-                  "Alerts and 1s telemetry snapshots persist via SQLAlchemy + aiosqlite into nids_sentinel.db without blocking live packet scoring.",
+                summary: liveCounters
+                  ? `${formatCompactNumber(liveCounters.total_packets)} packets scored · ${formatCompactNumber(liveCounters.total_alerts)} persisted alerts · ${liveCounters.active_flows} active flows in window.`
+                  : "Alerts and 1s telemetry snapshots persist via SQLAlchemy + aiosqlite into nids_sentinel.db without blocking live packet scoring.",
                 detail:
                   "Parameterized SQLAlchemy ORM queries + escaped LIKE wildcards block SQL injection on alert lookups.",
+                bars: liveCounters
+                  ? [
+                      {
+                        label: "Rule Tracked Events",
+                        value: liveCounters.rule_tracked_events,
+                        max: 2048,
+                      },
+                      {
+                        label: "Active Dedup Keys",
+                        value: liveCounters.dedup_cache_len,
+                        max: 512,
+                      },
+                    ]
+                  : [],
               },
               {
                 id: "transport",
                 title: "REST + WebSocket Transport",
                 color: "#D8B4FE",
-                summary:
-                  "/ws/alerts pushes real-time detections; REST serves /api/alerts, /api/stats, /api/metrics, /api/capture/mode, and /api/export/csv.",
+                summary: liveCounters
+                  ? `Mode: ${(sysProfile?.capture_mode ?? "idle").toUpperCase()} · ${liveCounters.packets_per_sec.toFixed(1)} pkt/s · Avg Confidence ${formatPercent(liveCounters.avg_confidence)}.`
+                  : "/ws/alerts pushes real-time detections; REST serves /api/alerts, /api/stats, /api/metrics, /api/capture/mode, and /api/export/csv.",
                 detail:
                   "Origin-restricted CORS, strict Pydantic validation, and bounded WS frames protect all API endpoints.",
+                bars: [],
               },
             ].map((card) => {
               const isOpen = selectedSafeguard === card.id;
@@ -1090,6 +1684,15 @@ export default function ArchitectureScreen() {
                   <Text className="mt-1.5 text-[13px] leading-5 text-[#E2E8F0]">
                     {card.summary}
                   </Text>
+                  {card.bars.map((bar) => (
+                    <UtilizationBar
+                      key={bar.label}
+                      label={bar.label}
+                      value={bar.value}
+                      max={bar.max}
+                      color={card.color}
+                    />
+                  ))}
                   {isOpen ? (
                     <Text className="mt-2.5 border-t border-[#334155] pt-2 font-mono text-xs text-[#F8FAFC]">
                       {card.detail}
@@ -1101,8 +1704,82 @@ export default function ArchitectureScreen() {
           </View>
         </LinearGradient>
 
+        {/* Centralized Sensor Fleet Health Panel */}
+        <LinearGradient
+          colors={["rgba(11, 16, 29, 0.95)", "rgba(7, 11, 20, 0.98)"]}
+          style={{
+            borderColor: SOC_COLORS.borderSubtle,
+            borderTopColor: SOC_COLORS.borderSpecularTop,
+          }}
+          className="rounded-2xl border p-4"
+        >
+          <View className="flex-row flex-wrap items-center justify-between gap-2">
+            <View className="flex-row items-center gap-2">
+              <Radio size={18} color="#6EE7B7" />
+              <Text className="text-[15px] font-bold text-[#F8FAFC]">
+                Centralized Sensor Fleet Overview
+              </Text>
+            </View>
+            <Text className="font-mono text-xs font-bold text-[#67E8F9]">
+              {sensors.length} active {sensors.length === 1 ? "sensor" : "sensors"}
+            </Text>
+          </View>
+
+          <View className="mt-3 gap-2">
+            {sensors.length === 0 ? (
+              <View style={SURFACE_NESTED_STYLE} className="rounded-xl border p-3">
+                <Text className="text-xs text-[#94A3B8]">
+                  Loading sensor fleet telemetry...
+                </Text>
+              </View>
+            ) : (
+              sensors.map((sensor) => {
+                const online = sensor.status === "online";
+                return (
+                  <View
+                    key={sensor.sensor_id}
+                    style={SURFACE_NESTED_STYLE}
+                    className="flex-row flex-wrap items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5"
+                  >
+                    <View className="flex-row items-center gap-2.5">
+                      <View
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: online ? "#10B981" : "#F59E0B" }}
+                      />
+                      <View>
+                        <Text className="font-mono text-xs font-bold text-[#F8FAFC]">
+                          {sensor.sensor_id} · {sensor.status.toUpperCase()}
+                        </Text>
+                        <Text className="font-mono text-[11px] text-[#94A3B8]">
+                          NIC: {sensor.capture_interface} · Mode: {sensor.capture_mode.toUpperCase()}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View className="flex-row flex-wrap items-center gap-3">
+                      <Text className="font-mono text-xs font-bold text-[#67E8F9]">
+                        {formatCompactNumber(sensor.packets_ingested)} pkts
+                      </Text>
+                      <Text className="font-mono text-xs font-bold text-[#FCD34D]">
+                        {formatCompactNumber(sensor.alerts_generated)} alerts
+                      </Text>
+                      <Text className="font-mono text-[11px] text-[#CBD5E1]">
+                        Seen: {sensor.last_seen.slice(11, 19)} UTC
+                      </Text>
+                    </View>
+                  </View>
+                );
+              })
+            )}
+          </View>
+        </LinearGradient>
+
         {/* Interactive Live Life of NIDS Pipeline Visualizer */}
-        <ArchitectureLiveVisualizer isActive={isFocused} />
+        <ArchitectureLiveVisualizer
+          isActive={isFocused}
+          isReadOnly={isReadOnly}
+          onRequestLogin={openLoginModal}
+        />
       </ScrollView>
     </SafeAreaView>
   );

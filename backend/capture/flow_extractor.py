@@ -7,7 +7,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
-from backend.ml.preprocess import SERVICE_VALUES, default_flow_features
+from backend.ml.schema import SERVICE_VALUES, default_flow_features
 
 PORT_SERVICE_MAP: dict[int, str] = {
     20: "ftp",

@@ -3,6 +3,8 @@ import { Text, View } from "react-native";
 
 export interface ArchitectureLiveVisualizerProps {
   isActive?: boolean;
+  isReadOnly?: boolean;
+  onRequestLogin?: () => void;
 }
 
 export default function ArchitectureLiveVisualizer(

@@ -12,9 +12,18 @@ from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
+from backend.ml.schema import (
+    ALL_FEATURES,
+    CATEGORICAL_FEATURES,
+    DATA_DIR,
+    FLAG_VALUES,
+    MULTICLASS_LABELS,
+    NUMERIC_FEATURES,
+    PROTOCOL_VALUES,
+    SERVICE_VALUES,
+    default_flow_features,
+)
 from backend.api.validation import validate_dataset_path
-
-DATA_DIR: Path = Path(__file__).resolve().parent / "data"
 
 NSL_KDD_TRAIN_URL = "https://raw.githubusercontent.com/defcom17/NSL_KDD/master/KDDTrain%2B.txt"
 NSL_KDD_TEST_URL = "https://raw.githubusercontent.com/defcom17/NSL_KDD/master/KDDTest%2B.txt"
@@ -65,60 +74,6 @@ NSL_KDD_RAW_COLUMNS: list[str] = [
     "difficulty",
 ]
 
-NUMERIC_FEATURES: list[str] = [
-    "duration",
-    "src_bytes",
-    "dst_bytes",
-    "wrong_fragment",
-    "urgent",
-    "hot",
-    "num_failed_logins",
-    "logged_in",
-    "num_compromised",
-    "root_shell",
-    "su_attempted",
-    "num_root",
-    "num_file_creations",
-    "count",
-    "srv_count",
-    "serror_rate",
-    "srv_serror_rate",
-    "rerror_rate",
-    "srv_rerror_rate",
-    "same_srv_rate",
-    "diff_srv_rate",
-    "srv_diff_host_rate",
-    "dst_host_count",
-    "dst_host_srv_count",
-    "dst_host_same_srv_rate",
-    "dst_host_diff_srv_rate",
-    "dst_host_serror_rate",
-]
-
-CATEGORICAL_FEATURES: list[str] = [
-    "protocol_type",
-    "service",
-    "flag",
-]
-
-ALL_FEATURES: list[str] = NUMERIC_FEATURES + CATEGORICAL_FEATURES
-
-PROTOCOL_VALUES: tuple[str, ...] = ("tcp", "udp", "icmp")
-SERVICE_VALUES: tuple[str, ...] = (
-    "http",
-    "ftp",
-    "ssh",
-    "dns",
-    "smtp",
-    "telnet",
-    "private",
-    "eco_i",
-    "other",
-)
-FLAG_VALUES: tuple[str, ...] = ("SF", "S0", "REJ", "RSTO", "SH", "OTH")
-
-MULTICLASS_LABELS: list[str] = ["Normal", "DoS", "Probe", "R2L", "U2R"]
-
 NSL_KDD_ATTACK_FAMILY_MAP: dict[str, str] = {
     "normal": "Normal",
     # DoS
@@ -168,16 +123,28 @@ NSL_KDD_ATTACK_FAMILY_MAP: dict[str, str] = {
     "sqlattack": "U2R",
     "xterm": "U2R",
     "u2r": "U2R",
+    # Modern flow dataset labels (CIC-IDS2017 / UNSW-NB15 / Zeek)
+    "benign": "Normal",
+    "ddos": "DoS",
+    "dos hulk": "DoS",
+    "dos goldeneye": "DoS",
+    "dos slowloris": "DoS",
+    "dos slowhttptest": "DoS",
+    "heartbleed": "DoS",
+    "portscan": "Probe",
+    "reconnaissance": "Probe",
+    "analysis": "Probe",
+    "fuzzers": "Probe",
+    "ftp-patator": "R2L",
+    "ssh-patator": "R2L",
+    "brute force": "R2L",
+    "web attack": "R2L",
+    "sql injection": "R2L",
+    "exploits": "R2L",
+    "backdoors": "U2R",
+    "bot": "R2L",
+    "infiltration": "U2R",
 }
-
-
-def default_flow_features() -> dict[str, Any]:
-    """Return a neutral NSL-KDD feature dictionary with all required keys."""
-    features: dict[str, Any] = {name: 0.0 for name in NUMERIC_FEATURES}
-    features["protocol_type"] = "tcp"
-    features["service"] = "http"
-    features["flag"] = "SF"
-    return features
 
 
 def features_to_dataframe(flow_features: dict[str, Any] | list[dict[str, Any]]) -> pd.DataFrame:
@@ -644,16 +611,39 @@ def load_or_generate_dataset(
     n_samples: int = 6000,
     seed: int = 42,
 ) -> pd.DataFrame:
-    """Load a strictly validated NSL-KDD CSV if present, or generate fallback data."""
+    """Load a validated NSL-KDD or modern flow CSV dataset, or generate fallback data."""
     if csv_path is not None:
         safe_path = validate_dataset_path(csv_path)
         df = pd.read_csv(safe_path, nrows=500_000)
+        df.columns = [str(c).strip() for c in df.columns]
+        lower_to_actual = {c.lower(): c for c in df.columns}
+
+        alias_map: dict[str, tuple[str, ...]] = {
+            "protocol_type": ("proto", "protocol"),
+            "src_bytes": ("sbytes", "totlen_fwd_pkts", "total_length_of_fwd_packets", "orig_bytes"),
+            "dst_bytes": ("dbytes", "totlen_bwd_pkts", "total_length_of_bwd_packets", "resp_bytes"),
+            "duration": ("dur", "flow_duration"),
+            "count": ("spkts", "tot_fwd_pkts", "ct_src_ltm"),
+            "srv_count": ("dpkts", "tot_bwd_pkts", "ct_srv_src"),
+            "flag": ("state", "tcp_flags"),
+        }
+        for canonical, aliases in alias_map.items():
+            if canonical not in df.columns:
+                for alias in aliases:
+                    if alias in lower_to_actual:
+                        df[canonical] = df[lower_to_actual[alias]]
+                        break
+
         if "difficulty" in df.columns:
             df = df.drop(columns=["difficulty"])
 
         if "attack_family" not in df.columns:
             label_col = next(
-                (c for c in ("label", "attack", "attack_type", "class") if c in df.columns),
+                (
+                    lower_to_actual[c]
+                    for c in ("attack_family", "attack_cat", "label", "attack", "attack_type", "class", "category")
+                    if c in lower_to_actual
+                ),
                 None,
             )
             if label_col is None:
@@ -674,6 +664,13 @@ def load_or_generate_dataset(
             if col not in df.columns:
                 df[col] = "other"
             df[col] = df[col].astype(str).fillna("other")
+
+        df["protocol_type"] = df["protocol_type"].astype(str).str.strip().str.lower().where(
+            df["protocol_type"].astype(str).str.strip().str.lower().isin(PROTOCOL_VALUES),
+            "tcp",
+        )
+        df["service"] = df["service"].apply(normalize_service)
+        df["flag"] = df["flag"].apply(normalize_flag)
 
         return df[ALL_FEATURES + ["binary_label", "attack_family"]].reset_index(drop=True)
 

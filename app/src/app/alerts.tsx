@@ -32,6 +32,7 @@ import { AlertDetailSheet } from "@/components/AlertDetailSheet";
 import { AlertFeedItem } from "@/components/AlertFeedItem";
 import GlitchText from "@/components/GlitchText";
 import {
+  downloadAlertsCsv,
   fetchModelMetrics,
   fetchRecentAlerts,
   getExportCsvUrl,
@@ -66,6 +67,7 @@ export default function AlertsHistoryScreen() {
 
   const [severityFilter, setSeverityFilter] = useState<"ALL" | Severity>("ALL");
   const [protocolFilter, setProtocolFilter] = useState<ProtocolFilter>("ALL");
+  const [sensorFilter, setSensorFilter] = useState<string>("ALL");
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [selectedModel, setSelectedModel] = useState<BenchmarkKey | null>("cnn");
@@ -74,14 +76,24 @@ export default function AlertsHistoryScreen() {
   const [selectedAlert, setSelectedAlert] = useState<AlertItem | null>(null);
 
   const alertsQuery = useQuery({
-    queryKey: ["historical-alerts", severityFilter],
+    queryKey: ["historical-alerts", severityFilter, sensorFilter],
     queryFn: () =>
       fetchRecentAlerts({
         limit: 200,
         severity: severityFilter,
+        sensor_id: sensorFilter,
       }),
     refetchInterval: autoRefresh && isFocused ? 15000 : false,
   });
+
+  const sensorOptions = useMemo(() => {
+    const ids = new Set<string>(["local-sensor"]);
+    for (const item of alertsQuery.data ?? []) {
+      if (item.sensor_id) ids.add(item.sensor_id);
+    }
+    if (sensorFilter !== "ALL") ids.add(sensorFilter);
+    return ["ALL", ...Array.from(ids).sort()];
+  }, [alertsQuery.data, sensorFilter]);
 
   const metricsQuery = useQuery({
     queryKey: ["model-metrics"],
@@ -111,6 +123,7 @@ export default function AlertsHistoryScreen() {
         item.attack_family,
         item.ml_prediction,
         item.rule_triggered ?? "",
+        item.sensor_id ?? "",
         item.summary,
       ]
         .join(" ")
@@ -139,20 +152,18 @@ export default function AlertsHistoryScreen() {
   };
 
   const handleExportCsv = async () => {
-    const url = getExportCsvUrl(severityFilter);
-    if (!/^https?:\/\//i.test(url)) return;
-    if (Platform.OS === "web" && typeof document !== "undefined") {
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = "nids_alerts.csv";
-      link.rel = "noopener noreferrer";
-      link.target = "_blank";
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+    if (Platform.OS === "web") {
+      try {
+        await downloadAlertsCsv(severityFilter);
+      } catch {
+        // Ignore transient download errors
+      }
       return;
     }
-    await Linking.openURL(url);
+    const url = getExportCsvUrl(severityFilter);
+    if (/^https?:\/\//i.test(url)) {
+      await Linking.openURL(url);
+    }
   };
 
   const metrics = metricsQuery.data;
@@ -527,6 +538,38 @@ export default function AlertsHistoryScreen() {
                     {formatCompactNumber(metrics.test_samples)}
                   </Text>
                 </Text>
+                {metrics.false_positive_rate !== undefined ? (
+                  <Text className="text-xs text-[#CBD5E1]">
+                    Val FPR:{" "}
+                    <Text className="font-bold text-[#6EE7B7]">
+                      {formatPercent(metrics.false_positive_rate)}
+                    </Text>
+                  </Text>
+                ) : null}
+                {metrics.precision !== undefined ? (
+                  <Text className="text-xs text-[#CBD5E1]">
+                    Precision:{" "}
+                    <Text className="font-bold text-[#67E8F9]">
+                      {formatPercent(metrics.precision)}
+                    </Text>
+                  </Text>
+                ) : null}
+                {metrics.recall !== undefined ? (
+                  <Text className="text-xs text-[#CBD5E1]">
+                    Recall:{" "}
+                    <Text className="font-bold text-[#67E8F9]">
+                      {formatPercent(metrics.recall)}
+                    </Text>
+                  </Text>
+                ) : null}
+                {metrics.holdout_false_positive_rate !== undefined ? (
+                  <Text className="text-xs text-[#CBD5E1]">
+                    Holdout FPR:{" "}
+                    <Text className="font-bold text-[#FCD34D]">
+                      {formatPercent(metrics.holdout_false_positive_rate)}
+                    </Text>
+                  </Text>
+                ) : null}
                 {metrics.dataset_source ? (
                   <Text className="text-xs text-[#CBD5E1]">
                     Dataset:{" "}
@@ -664,6 +707,39 @@ export default function AlertsHistoryScreen() {
 
           <View className="flex-row flex-wrap items-center gap-2">
             <Text className="mr-1 text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
+              Sensor
+            </Text>
+            {sensorOptions.map((sid) => {
+              const selected = sensorFilter === sid;
+              return (
+                <Pressable
+                  key={sid}
+                  onPress={() => setSensorFilter(sid)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  className="min-h-[34px] justify-center rounded-lg border px-3 py-1"
+                  style={{
+                    backgroundColor: selected
+                      ? "rgba(6, 182, 212, 0.22)"
+                      : SOC_COLORS.bgNested,
+                    borderColor: selected
+                      ? SOC_COLORS.borderActiveCyan
+                      : SOC_COLORS.borderSubtle,
+                  }}
+                >
+                  <Text
+                    className="font-mono text-xs font-bold"
+                    style={{ color: selected ? "#67E8F9" : "#E2E8F0" }}
+                  >
+                    {sid}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <View className="flex-row flex-wrap items-center gap-2">
+            <Text className="mr-1 text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
               Sort
             </Text>
             {([
@@ -792,6 +868,10 @@ export default function AlertsHistoryScreen() {
       <AlertDetailSheet
         alert={selectedAlert}
         onClose={() => setSelectedAlert(null)}
+        onAlertUpdated={(updated) => {
+          setSelectedAlert(updated);
+          void alertsQuery.refetch();
+        }}
       />
     </SafeAreaView>
   );

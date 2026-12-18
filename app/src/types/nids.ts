@@ -1,5 +1,43 @@
 export type Severity = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 
+export type AlertStatus = "OPEN" | "ACKNOWLEDGED" | "FALSE_POSITIVE" | "RESOLVED";
+
+export interface AllowlistRule {
+  id: string;
+  src_ip: string;
+  dst_port: number | null;
+  attack_family: string | null;
+  reason: string;
+  created_at: string;
+}
+
+export type RuleThresholdKey =
+  | "syn_flood_threshold"
+  | "brute_force_threshold"
+  | "port_scan_threshold"
+  | "icmp_sweep_threshold";
+
+export interface DetectionRuleSpec {
+  rule: string;
+  severity: Severity | string;
+  family: string;
+  window_sec: number;
+  threshold: number | null;
+  threshold_key: RuleThresholdKey | null;
+  description: string;
+  hits: number;
+}
+
+export interface SensorStatusSummary {
+  sensor_id: string;
+  last_seen: string;
+  capture_interface: string;
+  capture_mode: string;
+  packets_ingested: number;
+  alerts_generated: number;
+  status: "online" | "stale";
+}
+
 export type AttackFamily =
   | "Normal"
   | "DoS"
@@ -13,17 +51,59 @@ export type SimulationScenario =
   | "syn_flood"
   | "port_scan"
   | "icmp_sweep"
+  | "sqli"
+  | "brute_force"
   | "mixed"
   | "stop";
 
 export type CaptureMode = "live" | "idle" | "simulator";
+
+export type UserRole = "admin" | "viewer";
+
+export interface AuthSession {
+  auth_enabled: boolean;
+  allow_public_viewer: boolean;
+  allow_live_capture: boolean;
+  authenticated: boolean;
+  username: string;
+  role: UserRole;
+}
+
+export interface LoginResponse {
+  auth_enabled: boolean;
+  access_token: string | null;
+  token_type: string;
+  expires_in: number;
+  username: string;
+  role: UserRole;
+}
+
+export interface RetrainStatus {
+  state: "idle" | "running" | "completed" | "failed";
+  filename: string | null;
+  fast_mode?: boolean;
+  stage?: string | null;
+  progress_pct?: number;
+  current_epoch?: number | null;
+  total_epochs?: number | null;
+  started_at: string | null;
+  completed_at: string | null;
+  elapsed_sec: number;
+  eta_sec?: number | null;
+  error: string | null;
+  metrics: ModelMetrics | null;
+}
 
 export interface HealthStatus {
   status: string;
   mode: string;
   scenario: string;
   models_loaded: boolean;
+  live_capture_active?: boolean;
   fallback_reason: string | null;
+  auth_enabled?: boolean;
+  allow_public_viewer?: boolean;
+  allow_live_capture?: boolean;
 }
 
 export type ConnectionStatus = "connecting" | "connected" | "disconnected";
@@ -45,7 +125,11 @@ export interface AlertItem {
   anomaly_score: number;
   cnn_confidence: number;
   source_mode: CaptureMode | string;
+  sensor_id?: string;
+  alert_status?: AlertStatus | string;
   summary: string;
+  explanation_reasons?: string[];
+  remediation_steps?: string[];
   flow_features: Record<string, string | number>;
 }
 
@@ -81,6 +165,16 @@ export interface ModelMetrics {
   holdout_cnn_accuracy?: number;
   holdout_cnn_f1?: number;
   holdout_cnn_auc?: number;
+  false_positive_rate?: number;
+  precision?: number;
+  recall?: number;
+  holdout_false_positive_rate?: number;
+  holdout_precision?: number;
+  holdout_recall?: number;
+  confusion_matrix?: {
+    labels: string[];
+    matrix: number[][];
+  };
   trained_at: string;
 }
 
@@ -150,6 +244,12 @@ export type WsIncomingMessage =
   | WsAlertMessage
   | WsStatsMessage;
 
+export interface CaptureInterfaceInfo {
+  name: string;
+  description: string;
+  ip: string | null;
+}
+
 export interface SystemProfile {
   hostname: string;
   os_name: string;
@@ -159,6 +259,7 @@ export interface SystemProfile {
   python_version: string;
   local_ip: string;
   capture_interface: string;
+  available_interfaces?: CaptureInterfaceInfo[];
   capture_mode: string;
   models_loaded: boolean;
   pipeline_caps: {

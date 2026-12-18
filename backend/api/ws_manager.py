@@ -7,6 +7,8 @@ from typing import Any
 
 from fastapi import WebSocket
 
+from backend.api.config import get_max_ws_connections
+
 
 class ConnectionManager:
     """Manages active WebSocket subscribers and safely broadcasts JSON payloads."""
@@ -15,11 +17,16 @@ class ConnectionManager:
         self.active_connections: list[WebSocket] = []
         self._lock = asyncio.Lock()
 
-    async def connect(self, websocket: WebSocket) -> None:
-        """Accept and register a new WebSocket connection."""
-        await websocket.accept()
+    async def connect(self, websocket: WebSocket) -> bool:
+        """Accept and register a new WebSocket connection if within capacity."""
+        max_conn = get_max_ws_connections()
         async with self._lock:
+            if len(self.active_connections) >= max_conn:
+                await websocket.close(code=1013, reason="Server WebSocket capacity reached.")
+                return False
+            await websocket.accept()
             self.active_connections.append(websocket)
+        return True
 
     async def disconnect(self, websocket: WebSocket) -> None:
         """Remove a WebSocket connection if still registered."""
