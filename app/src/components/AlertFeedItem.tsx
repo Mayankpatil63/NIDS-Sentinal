@@ -6,6 +6,15 @@ import { getSeverityVisual } from "@/lib/severity";
 import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
 import type { AlertItem } from "@/types/nids";
 
+const FAMILY_LABELS: Record<string, string> = {
+  DoS: "Flood Attack (DoS)",
+  Probe: "Port Scan (Probe)",
+  R2L: "Login / Web Attack (R2L)",
+  U2R: "Admin Takeover (U2R)",
+  Anomaly: "Unusual Behavior",
+  Normal: "Safe Traffic",
+};
+
 interface AlertFeedItemProps {
   alert: AlertItem;
   onPress: (alert: AlertItem) => void;
@@ -63,7 +72,7 @@ export const AlertFeedItem = React.memo(function AlertFeedItem({
             className="rounded-lg border px-2.5 py-1"
           >
             <Text className="font-mono text-xs font-bold text-[#67E8F9]">
-              Conf {formatPercent(alert.ml_confidence)}
+              Confidence {formatPercent(alert.ml_confidence)}
             </Text>
           </View>
           <ChevronRight size={17} color="#CBD5E1" />
@@ -95,7 +104,7 @@ export const AlertFeedItem = React.memo(function AlertFeedItem({
           className="rounded-lg border px-2.5 py-0.5"
         >
           <Text className="text-xs font-semibold text-[#E2E8F0]">
-            Family: {alert.attack_family}
+            Type: {FAMILY_LABELS[alert.attack_family] || alert.attack_family}
           </Text>
         </View>
 
@@ -107,7 +116,7 @@ export const AlertFeedItem = React.memo(function AlertFeedItem({
           className="rounded-lg border px-2.5 py-0.5"
         >
           <Text className="text-xs font-medium text-[#CBD5E1]">
-            ML: {alert.ml_prediction}
+            AI Guess: {FAMILY_LABELS[alert.ml_prediction] || alert.ml_prediction}
           </Text>
         </View>
 

@@ -186,7 +186,7 @@ export function AlertDetailSheet({
                 </Text>
               </View>
               <Text className="text-base font-bold text-[#F9FAFB]">
-                {alert.attack_family} Intrusion Detail
+                {alert.attack_family} Threat Alert
               </Text>
             </View>
 
@@ -317,7 +317,7 @@ export function AlertDetailSheet({
                   style={{ opacity: triagePending ? 0.6 : 1 }}
                 >
                   <Text className="text-[11px] font-bold text-[#67E8F9]">
-                    Allowlist {alert.src_ip}
+                    Trust {alert.src_ip} (Ignore)
                   </Text>
                 </Pressable>
               </View>
@@ -379,7 +379,7 @@ export function AlertDetailSheet({
               <View className="mb-2.5 flex-row items-center gap-1.5">
                 <Network size={15} color="#06B6D4" />
                 <Text className="text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
-                  Network 5-Tuple
+                  Connection Details
                 </Text>
               </View>
 
@@ -428,7 +428,7 @@ export function AlertDetailSheet({
               <View className="mb-3 flex-row items-center gap-1.5">
                 <BrainCircuit size={15} color="#10B981" />
                 <Text className="text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
-                  Hybrid Detection Engine Breakdown
+                  How This Was Detected
                 </Text>
               </View>
 
@@ -438,11 +438,11 @@ export function AlertDetailSheet({
                   <View className="flex-row items-center gap-2">
                     <Shield size={15} color="#F59E0B" />
                     <Text className="text-xs font-semibold text-[#D1D5DB]">
-                      Signature Rule
+                      Security Rule Match
                     </Text>
                   </View>
                   <Text className="text-xs font-bold text-[#FCD34D]">
-                    {alert.rule_triggered ?? "None triggered"}
+                    {alert.rule_triggered ?? "None"}
                   </Text>
                 </View>
 
@@ -475,7 +475,7 @@ export function AlertDetailSheet({
                     <View className="flex-row items-center gap-2">
                       <Layers size={14} color="#10B981" />
                       <Text className="text-xs font-semibold text-[#D1D5DB]">
-                        1D-CNN Sequence Confidence
+                        Deep Learning (1D-CNN)
                       </Text>
                     </View>
                     <Text className="text-xs font-bold text-[#6EE7B7]">
@@ -495,7 +495,7 @@ export function AlertDetailSheet({
                 {/* Isolation Forest Anomaly Score */}
                 <View className="flex-row items-center justify-between rounded-lg border border-[#1F2937] bg-[#111827] px-3 py-2.5">
                   <Text className="text-xs font-semibold text-[#D1D5DB]">
-                    Isolation Forest Anomaly Score
+                    Unusual Behavior Score (Isolation Forest)
                   </Text>
                   <Text className="font-mono text-xs font-bold text-[#F9FAFB]">
                     {Number(alert.anomaly_score ?? 0).toFixed(4)}
@@ -514,7 +514,7 @@ export function AlertDetailSheet({
                 className="mb-1 flex-row items-center justify-between"
               >
                 <Text className="text-xs font-bold uppercase tracking-wider text-[#9CA3AF]">
-                  Extracted Flow Features ({featureEntries.length})
+                  Technical Connection Data ({featureEntries.length})
                 </Text>
                 {featuresExpanded ? (
                   <ChevronUp size={15} color="#9CA3AF" />

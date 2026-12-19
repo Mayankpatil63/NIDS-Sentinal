@@ -304,7 +304,12 @@ def test_fastapi_endpoints_and_websocket_end_to_end(
             )
             tws.send_json({"action": "inject", "scenario": "sqli"})
             ttick = tws.receive_json()
+            for _ in range(5):
+                if ttick.get("type") == "telemetry_tick" and ttick.get("scenario") == "sqli":
+                    break
+                ttick = tws.receive_json()
             assert ttick["type"] == "telemetry_tick"
+            assert ttick.get("scenario") == "sqli"
             assert len(ttick["events"]) >= 1
             assert any(ev.get("rule_triggered") == "SQLI_SIGNATURE" for ev in ttick["events"])
             assert ttick["nodes"]["responder"]["status"] == "BLOCK"
@@ -784,7 +789,12 @@ def test_architecture_tab_upgrades_and_sensors(
             _ = tws.receive_json()
             tws.send_json({"action": "inject", "scenario": "brute_force"})
             tick = tws.receive_json()
+            for _ in range(5):
+                if tick.get("type") == "telemetry_tick" and tick.get("scenario") == "brute_force":
+                    break
+                tick = tws.receive_json()
             assert tick["type"] == "telemetry_tick"
+            assert tick.get("scenario") == "brute_force"
             assert any(
                 ev.get("rule_triggered") == "BRUTE_FORCE" or ev.get("ml_prediction") == "R2L"
                 for ev in tick["events"]
@@ -904,3 +914,79 @@ def test_multi_interface_wifi_ethernet_hotspot_discovery(
     assert set(sn.active_interfaces) == {"Wi-Fi", "Ethernet", "Local Area Connection* 1"}
     assert sn.interface and sn.interface.startswith("auto/all")
     sn.stop()
+
+
+def test_network_environment_detection_and_health_exposure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.capture import sniffer as sniffer_mod
+
+    def fake_run_cmd(cmd: list[str], timeout: float = 2.0) -> str:
+        joined = " ".join(cmd)
+        if "wlan show interfaces" in joined:
+            return (
+                "    Name                   : Wi-Fi\n"
+                "    Description            : Intel Wi-Fi 6E AX211\n"
+                "    State                  : connected\n"
+                "    SSID                   : Office_5G\n"
+                "    Band                   : 5 GHz\n"
+            )
+        if "interface show interface" in joined:
+            return (
+                "Admin State    State          Type             Interface Name\n"
+                "-------------------------------------------------------------------------\n"
+                "Enabled        Connected      Dedicated        Wi-Fi\n"
+                "Enabled        Connected      Dedicated        Ethernet\n"
+            )
+        if "advfirewall" in joined:
+            return (
+                "Domain Profile Settings:\nState ON\n"
+                "Private Profile Settings:\nState ON\n"
+                "Public Profile Settings:\nState ON\n"
+            )
+        return ""
+
+    monkeypatch.setattr(sniffer_mod.os, "name", "nt")
+    monkeypatch.setattr(sniffer_mod, "_NET_ENV_CACHE", None)
+    monkeypatch.setattr(sniffer_mod, "_run_quick_cmd", fake_run_cmd)
+    monkeypatch.setattr(
+        sniffer_mod,
+        "_collect_scapy_ip_map",
+        lambda: {
+            "wi-fi": ("192.168.1.50", "Intel Wi-Fi 6E AX211"),
+            "ethernet": ("10.0.0.15", "Realtek PCIe GbE"),
+        },
+    )
+
+    info = sniffer_mod.detect_network_environment("127.0.0.1:8005", force_refresh=True)
+    assert info["connection_type"] == "Wi-Fi"
+    assert info["connection_name"] == "Office_5G"
+    assert info["wifi_connected"] is True
+    assert info["wifi_name"] == "Office_5G"
+    assert info["wifi_band"] == "5 GHz"
+    assert info["ethernet_connected"] is True
+    assert info["ethernet_name"] == "Realtek PCIe GbE"
+    assert info["firewall_active"] is True
+    assert info["firewall_status"] == "On"
+    assert info["server_endpoint"] == "127.0.0.1:8005"
+    assert len(info["adapters"]) == 2
+
+    db_file = tmp_path / "conn_env.db"
+    monkeypatch.setenv("NIDS_DB_URL", f"sqlite+aiosqlite:///{db_file.as_posix()}")
+    monkeypatch.delenv("NIDS_AUTH_ENABLED", raising=False)
+    with TestClient(app) as client:
+        resp = client.get("/api/health")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert "connection_info" in body
+        assert body["connection_info"]["wifi_name"] == "Office_5G"
+        assert body["connection_info"]["firewall_status"] == "On"
+
+        # When auth is enabled, anonymous /api/health redacts host/SSID info
+        monkeypatch.setenv("NIDS_AUTH_ENABLED", "true")
+        monkeypatch.setenv("NIDS_ADMIN_PASSWORD", "SecretPass!123")
+        redacted = client.get("/api/health").json()
+        assert redacted["connection_info"]["connection_type"] == "Protected"
+        assert redacted["connection_info"]["wifi_name"] is None
+

@@ -135,7 +135,7 @@ export function SeverityCards({
         >
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-              Packets Analyzed
+              Traffic Checked
             </Text>
             <Network size={16} color="#67E8F9" />
           </View>
@@ -196,7 +196,7 @@ export function SeverityCards({
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
               <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-                Active Threats
+                Threats Found
               </Text>
               <View className="relative h-2.5 w-2.5 items-center justify-center">
                 {hasThreats ? (
@@ -243,10 +243,10 @@ export function SeverityCards({
               className="text-xs font-bold"
               style={{ color: hasThreats ? "#FCA5A5" : "#6EE7B7" }}
             >
-              {hasThreats ? "ALERTING" : "NOMINAL"}
+              {hasThreats ? "ALERTS ACTIVE" : "ALL CLEAR"}
             </Text>
             <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
-              {isCriticalFiltered ? "Filtered" : "Tap Filter"}
+              {isCriticalFiltered ? "Filtered" : "Tap to Filter"}
             </Text>
           </View>
         </Pressable>
@@ -278,7 +278,7 @@ export function SeverityCards({
         >
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-              Flagged Hosts
+              Suspicious Devices
             </Text>
             <Radar size={16} color="#FCD34D" />
           </View>
@@ -290,7 +290,7 @@ export function SeverityCards({
           </Text>
           <View className="mt-1.5 flex-row items-center justify-between">
             <Text className="text-xs font-medium text-[#CBD5E1]">
-              Distinct IPs
+              Unique IP addresses
             </Text>
             <Text className="text-xs font-bold uppercase text-[#FCD34D]">
               {flaggedIps > 0 ? "Inspect" : "Info"}
@@ -299,7 +299,7 @@ export function SeverityCards({
           {expandedCard === "flagged" ? (
             <View className="mt-2.5 border-t border-[#334155] pt-2">
               <Text className="text-xs leading-4 text-[#E2E8F0]">
-                Unique offending IPs deduplicated over 2.5s cooldown windows.
+                Number of distinct IP addresses that triggered a security alert.
               </Text>
             </View>
           ) : null}
@@ -324,7 +324,7 @@ export function SeverityCards({
         >
           <View className="flex-row items-center justify-between">
             <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-              Ensemble Score
+              AI Confidence
             </Text>
             <BrainCircuit size={16} color="#6EE7B7" />
           </View>
@@ -336,7 +336,7 @@ export function SeverityCards({
           </Text>
           <View className="mt-1.5 flex-row items-center justify-between">
             <Text className="text-xs font-semibold text-[#6EE7B7]">
-              RF + 1D-CNN
+              Average certainty
             </Text>
             {expandedCard === "confidence" ? (
               <ChevronUp size={14} color="#6EE7B7" />
@@ -347,10 +347,10 @@ export function SeverityCards({
           {expandedCard === "confidence" ? (
             <View className="mt-2.5 border-t border-[#334155] pt-2">
               <Text className="font-mono text-xs text-[#E2E8F0]">
-                0.4 × RF + 0.6 × 1D-CNN
+                How sure the AI is on average when flagging threats.
               </Text>
               <Text className="mt-0.5 font-mono text-xs text-[#CBD5E1]">
-                IsoForest outlier gate active
+                Combines Random Forest, 1D-CNN &amp; Isolation Forest
               </Text>
             </View>
           ) : null}
@@ -379,7 +379,7 @@ export function SeverityCards({
 
         <View className="flex-row flex-wrap items-center gap-2">
           <Text className="mr-1 text-xs font-bold uppercase tracking-wider text-[#94A3B8]">
-            Severity
+            Risk Level
           </Text>
           {SEVERITY_ORDER.map((sev) => {
             const visual = SEVERITY_CONFIG[sev];

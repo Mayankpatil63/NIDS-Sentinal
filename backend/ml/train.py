@@ -96,23 +96,15 @@ def _oversample_minority_classes(
 def _build_baseline_subset(
     x_train: np.ndarray,
     y_binary: np.ndarray,
-    contamination: float = 0.18,
+    contamination: float = 0.04,
     seed: int = 42,
 ) -> np.ndarray:
-    """Construct a Normal + mixed baseline dataset matching expected contamination."""
-    rng = np.random.default_rng(seed)
+    """Construct a clean Normal-traffic baseline so IsolationForest learns true inliers."""
+    del contamination, seed
     normal_idx = np.where(y_binary == 0)[0]
-    attack_idx = np.where(y_binary == 1)[0]
-
-    if len(normal_idx) == 0 or len(attack_idx) == 0:
+    if len(normal_idx) == 0:
         return x_train
-
-    target_attack_count = int(round(len(normal_idx) * (contamination / (1.0 - contamination))))
-    target_attack_count = max(1, min(target_attack_count, len(attack_idx)))
-    chosen_attacks = rng.choice(attack_idx, size=target_attack_count, replace=False)
-    combined_idx = np.concatenate([normal_idx, chosen_attacks])
-    rng.shuffle(combined_idx)
-    return x_train[combined_idx]
+    return x_train[normal_idx]
 
 
 def _stratified_cap_dataframe(
@@ -311,7 +303,7 @@ def train_all(
     y_bin_bal = (y_multi_bal != "Normal").astype(int)
 
     history: list[dict[str, Any]] = []
-    contamination = 0.18
+    contamination = 0.04
 
     def _save_metrics_snapshot(
         bin_acc: float,
@@ -436,30 +428,50 @@ def train_all(
                 break
 
     iso_baseline = _build_baseline_subset(x_train, y_bin_train, contamination=contamination, seed=seed)
-    iso_grid = (
-        [
-            {"n_estimators": 150, "max_samples": 512, "max_features": 0.8},
-            {"n_estimators": 240, "max_samples": 1024, "max_features": 0.9},
-            {"n_estimators": 320, "max_samples": 2048, "max_features": 1.0},
+    n_base = max(1, len(iso_baseline))
+    if is_timed_mode:
+        iso_grid = [
+            {"n_estimators": 260, "max_samples": min(4096, n_base), "max_features": 0.75, "contamination": 0.03},
+            {"n_estimators": 350, "max_samples": min(8192, n_base), "max_features": 0.65, "contamination": 0.02},
+            {"n_estimators": 400, "max_samples": min(16384, n_base), "max_features": 0.6, "contamination": 0.03},
+            {"n_estimators": 400, "max_samples": min(16384, n_base), "max_features": 0.6, "contamination": 0.015},
         ]
-        if is_timed_mode
-        else [{"n_estimators": 100, "max_samples": "auto", "max_features": 1.0}]
-    )
+    elif fast_mode:
+        iso_grid = [
+            {"n_estimators": 240, "max_samples": min(4096, n_base), "max_features": 0.75, "contamination": 0.03}
+        ]
+    else:
+        iso_grid = [
+            {"n_estimators": 350, "max_samples": min(8192, n_base), "max_features": 0.65, "contamination": 0.03},
+            {"n_estimators": 400, "max_samples": min(16384, n_base), "max_features": 0.6, "contamination": 0.03},
+            {"n_estimators": 400, "max_samples": min(16384, n_base), "max_features": 0.6, "contamination": 0.015},
+        ]
 
     best_iso_auc = -1.0
+    best_iso_acc = 0.0
+    best_iso_score = -1.0
+    best_iso_fpr = 0.0
     best_iso: IsolationForest | None = None
     _emit_progress("IsoForest", 39.0)
     for idx, params in enumerate(iso_grid, start=1):
-        iso = IsolationForest(contamination=contamination, random_state=seed + idx, n_jobs=-1, **params)
+        iso = IsolationForest(random_state=seed + idx, n_jobs=-1, **params)
         iso.fit(iso_baseline)
-        # Negate decision_function so higher means more anomalous
-        anom_scores = -iso.decision_function(x_val)
+        # Positive decision_function = inlier, negative = outlier
+        val_dec = iso.decision_function(x_val)
         try:
-            auc = float(roc_auc_score(y_bin_val, anom_scores))
+            auc = float(roc_auc_score(y_bin_val, -val_dec))
         except ValueError:
             auc = 0.5
-        if auc > best_iso_auc:
+        iso_acc = float(accuracy_score(y_bin_val, (val_dec < 0).astype(int)))
+        norm_mask = y_bin_val == 0
+        norm_fpr = float((val_dec[norm_mask] < 0).mean()) if np.any(norm_mask) else 0.0
+        composite_iso = auc - 0.15 * norm_fpr
+        if composite_iso > best_iso_score:
+            best_iso_score = composite_iso
             best_iso_auc = auc
+            best_iso_acc = iso_acc
+            best_iso_fpr = norm_fpr
+            contamination = float(params["contamination"])
             best_iso = iso
             _atomic_joblib_dump(best_iso, target_dir / "isolation_forest.joblib")
         _emit_progress("IsoForest", 39.0 + 6.0 * (idx / len(iso_grid)))
@@ -467,7 +479,7 @@ def train_all(
             _log_line(
                 f"[Stage 1C | IsolationForest {idx}/{len(iso_grid)}] "
                 f"Elapsed {_fmt_elapsed(time.monotonic() - start_wall)} | "
-                f"val_roc_auc={auc:.4f} best_auc={best_iso_auc:.4f}",
+                f"val_roc_auc={auc:.4f} val_acc={iso_acc:.4f} norm_fpr={norm_fpr:.4f} best_auc={best_iso_auc:.4f}",
                 log_file,
             )
 
@@ -633,6 +645,8 @@ def train_all(
         "false_positive_rate": best_bin_diag["false_positive_rate"],
         "precision": best_bin_diag["precision"],
         "recall": best_bin_diag["recall"],
+        "isolation_forest_accuracy": round(best_iso_acc, 4),
+        "isolation_forest_false_positive_rate": round(best_iso_fpr, 4),
         "confusion_matrix": {
             "labels": MULTICLASS_LABELS,
             "matrix": best_multi_cm,
@@ -644,6 +658,17 @@ def train_all(
         hold_bin_preds = best_rf_bin.predict(x_holdout)
         hold_multi_preds = best_rf_multi.predict(x_holdout)
         hold_bin_diag = _compute_binary_diagnostics(y_bin_holdout, hold_bin_preds)
+        if best_iso is not None:
+            hold_iso_dec = best_iso.decision_function(x_holdout)
+            extra_metrics["holdout_isolation_forest_accuracy"] = round(
+                float(accuracy_score(y_bin_holdout, (hold_iso_dec < 0).astype(int))), 4
+            )
+            try:
+                extra_metrics["holdout_isolation_forest_auc"] = round(
+                    float(roc_auc_score(y_bin_holdout, -hold_iso_dec)), 4
+                )
+            except ValueError:
+                pass
 
         eval_cnn = NidsDeep1DCNN(
             input_dim=int(x_train.shape[1]),

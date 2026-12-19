@@ -50,6 +50,9 @@ def main() -> int:
         "--port",
         API_PORT,
     ]
+    if os.name == "nt":
+        # Avoid Python/Windows ProactorEventLoop closing the listening socket on WinError 64.
+        backend_cmd.extend(["--loop", "asyncio:SelectorEventLoop"])
     web_cmd = [sys.executable, str(ROOT_DIR / "app" / "serve_web.py")]
 
     print(f"[NIDS-Sentinel] Starting FastAPI backend on http://{API_HOST}:{API_PORT} ...")

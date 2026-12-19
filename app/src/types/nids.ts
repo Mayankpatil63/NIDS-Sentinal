@@ -94,6 +94,32 @@ export interface RetrainStatus {
   metrics: ModelMetrics | null;
 }
 
+export interface NetworkAdapterInfo {
+  name: string;
+  kind: string;
+  status: "connected" | "disconnected";
+  ip: string | null;
+  detail: string;
+}
+
+export interface ConnectionEnvironment {
+  connection_type: string;
+  connection_name: string;
+  wifi_connected: boolean;
+  wifi_name: string | null;
+  wifi_band: string | null;
+  ethernet_connected: boolean;
+  ethernet_name: string | null;
+  server_name: string;
+  server_endpoint: string;
+  local_ip: string;
+  firewall_name: string;
+  firewall_active: boolean | null;
+  firewall_status: string;
+  firewall_detail: string;
+  adapters: NetworkAdapterInfo[];
+}
+
 export interface HealthStatus {
   status: string;
   mode: string;
@@ -104,6 +130,7 @@ export interface HealthStatus {
   auth_enabled?: boolean;
   allow_public_viewer?: boolean;
   allow_live_capture?: boolean;
+  connection_info?: ConnectionEnvironment;
 }
 
 export type ConnectionStatus = "connecting" | "connected" | "disconnected";
@@ -154,6 +181,8 @@ export interface ModelMetrics {
   cnn_accuracy: number;
   isolation_forest_contamination: number;
   isolation_forest_auc?: number;
+  isolation_forest_accuracy?: number;
+  isolation_forest_false_positive_rate?: number;
   feature_count: number;
   train_samples: number;
   test_samples: number;
@@ -165,6 +194,8 @@ export interface ModelMetrics {
   holdout_cnn_accuracy?: number;
   holdout_cnn_f1?: number;
   holdout_cnn_auc?: number;
+  holdout_isolation_forest_auc?: number;
+  holdout_isolation_forest_accuracy?: number;
   false_positive_rate?: number;
   precision?: number;
   recall?: number;
@@ -260,6 +291,7 @@ export interface SystemProfile {
   local_ip: string;
   capture_interface: string;
   available_interfaces?: CaptureInterfaceInfo[];
+  connection_info?: ConnectionEnvironment;
   capture_mode: string;
   models_loaded: boolean;
   pipeline_caps: {

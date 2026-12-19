@@ -122,7 +122,7 @@ export default function ArchitectureRuleAndAllowlistPanel({
         <View className="flex-row items-center gap-2">
           <ShieldOff size={18} color="#FCD34D" />
           <Text className="text-[15px] font-bold text-[#F8FAFC]">
-            Allowlist False-Positive Suppression Manager
+            Trusted Devices &amp; IPs (Allowlist)
           </Text>
         </View>
         <Text className="font-mono text-xs font-bold text-[#CBD5E1]">
@@ -131,8 +131,8 @@ export default function ArchitectureRuleAndAllowlistPanel({
       </View>
 
       <Text className="mt-1.5 text-xs leading-5 text-[#CBD5E1]">
-        Suppress benign scanners, monitoring probes, or trusted internal hosts without
-        disabling detection globally. Matching flows skip alert persistence.
+        Add IP addresses you trust (like your router, printer, or monitoring tools)
+        so the system won&apos;t raise false alerts on them.
       </Text>
 
       {/* Add Allowlist Form */}

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -62,6 +62,7 @@ import {
 import { formatCompactNumber, formatPercent } from "@/lib/format";
 import { SOC_COLORS, SURFACE_CARD_STYLE, SURFACE_NESTED_STYLE } from "@/lib/theme";
 import { useNidsStore } from "@/store/useNidsStore";
+import type { DetectionRuleSpec, RuleThresholdKey } from "@/types/nids";
 
 interface StageSpec {
   id: string;
@@ -87,106 +88,104 @@ const PIPELINE_STAGES: StageSpec[] = [
   {
     id: "capture",
     step: "01",
-    title: "Live Packet Ingestion",
-    subtitle: "Scapy AsyncSniffer",
+    title: "1. Watch Network Traffic",
+    subtitle: "Live Traffic Reader",
     modulePath: "backend/capture/sniffer.py",
     accent: "#06B6D4",
     tintBg: "rgba(6, 182, 212, 0.16)",
     border: "rgba(6, 182, 212, 0.48)",
     icon: Radio,
     summary:
-      "Captures live IPv4 frames off the host network interface asynchronously without blocking FastAPI, normalizing TCP, UDP, and ICMP headers into structured PacketEvent records.",
-    inputs: ["Raw IPv4 packets (filter='ip')", "TCP flags, ports, payload size"],
-    outputs: ["Bounded Queue (max 2,000 events)", "Normalized PacketEvent stream"],
+      "Quietly watches network traffic entering and leaving your computer in the background without slowing down the dashboard.",
+    inputs: ["Live network packets", "Ports, addresses & packet size"],
+    outputs: ["Temporary buffer (up to 2,000 packets)", "Clean connection summary"],
     mechanics: [
-      "Background capture thread drained in up to 500-packet batches every 1.0s.",
-      "Infers NSL-KDD service classes (http, ssh, ftp, dns, smtp, eco_i, private).",
-      "Evicts oldest buffered event under burst overflow to protect host memory.",
+      "Reads up to 500 packets every second in a background thread.",
+      "Identifies everyday services like web browsing (HTTP), SSH, DNS, and email.",
+      "Drops the oldest buffered packets during heavy spikes to keep your computer fast.",
     ],
   },
   {
     id: "features",
     step: "02",
-    title: "Flow Feature Extractor",
-    subtitle: "10s Sliding Window",
+    title: "2. Summarize Connections",
+    subtitle: "10-Second Traffic Window",
     modulePath: "backend/capture/flow_extractor.py",
     accent: "#38BDF8",
     tintBg: "rgba(56, 189, 248, 0.16)",
     border: "rgba(56, 189, 248, 0.48)",
     icon: SlidersHorizontal,
     summary:
-      "Aggregates packets into bidirectional flow statistics and host-window connection rates, transforming 30 raw NSL-KDD attributes into a 45-dimensional Float32 feature tensor.",
-    inputs: ["PacketEvent batch", "10.0s sliding deque (max 4,000 events)"],
-    outputs: ["27 numeric + 3 categorical fields", "45-dim scaled + one-hot matrix"],
+      "Groups raw packets into simple connection measurements—like how fast a device is sending requests and how many errors occurred—so the AI can understand it.",
+    inputs: ["Recent packet batch", "Last 10 seconds of traffic"],
+    outputs: ["30 connection measurements", "45 AI-ready numbers"],
     mechanics: [
-      "Maps raw TCP flags into NSL-KDD states (SF, S0, REJ, RSTO, SH, OTH).",
-      "Computes count, srv_count, serror_rate, rerror_rate, same_srv_rate, and dst_host_* rates.",
-      "Transforms rows through the persisted sklearn ColumnTransformer identically to training.",
+      "Labels whether connections succeeded, timed out, or were rejected.",
+      "Counts how often each device connects and whether it repeats errors.",
+      "Formats numbers identically to how the AI models were trained.",
     ],
   },
   {
     id: "detection",
     step: "03",
-    title: "Hybrid Signature + ML/DL",
-    subtitle: "Dual Detection Core",
+    title: "3. Check Rules & AI Models",
+    subtitle: "Two-Layer Threat Check",
     modulePath: "backend/detection/rules.py + ml_engine.py",
     accent: "#10B981",
     tintBg: "rgba(16, 185, 129, 0.16)",
     border: "rgba(16, 185, 129, 0.48)",
     icon: BrainCircuit,
     summary:
-      "Inspects traffic in parallel across deterministic stateful rules and a 4-model ML/DL ensemble so both known flood/scan signatures and novel zero-day anomalies are caught.",
-    inputs: ["PacketEvent (Rule Engine)", "45-dim Float32 tensor (ML Engine)"],
-    outputs: ["RuleHit (SYN_FLOOD / PORT_SCAN / ICMP_SWEEP)", "RF Binary, RF Multiclass, 1D-CNN, IsoForest"],
+      "Checks every connection with both strict security rules (for known floods and scans) and 4 trained AI models (to spot unfamiliar or sneaky attacks).",
+    inputs: ["Live packets (Security Rules)", "45 connection numbers (AI Models)"],
+    outputs: ["Rule match (Flood / Port Scan / Ping Sweep)", "4 AI threat & anomaly scores"],
     mechanics: [
-      "Fuses Random Forest Binary + PyTorch NidsDeep1DCNN (0.4 * RF + 0.6 * CNN).",
-      "Random Forest Multiclass classifies Normal, DoS, Probe, R2L, and U2R families.",
-      "Isolation Forest normalizes outlier scores via 1 / (1 + exp(8 * decision_score)).",
+      "Combines Random Forest and Deep Learning (1D-CNN) to decide Safe vs Threat.",
+      "Attack Classifier sorts threats into Flood, Port Scan, Login Attack, or Admin Takeover.",
+      "Unusual Behavior model flags strange traffic that looks nothing like normal activity.",
     ],
   },
   {
     id: "correlator",
     step: "04",
-    title: "Alert Correlator",
-    subtitle: "Fusion & Deduplication",
+    title: "4. Score Risk & Prevent Spam",
+    subtitle: "Alert Ranking & Cooldown",
     modulePath: "backend/detection/correlator.py",
     accent: "#F59E0B",
     tintBg: "rgba(245, 158, 11, 0.16)",
     border: "rgba(245, 158, 11, 0.48)",
     icon: ShieldAlert,
     summary:
-      "Unifies rule hits and ML probability gates into severity-graded alerts while filtering burst duplicates via a per-source 2.5s cooldown cache.",
-    inputs: ["RuleHit | None", "ML/DL score bundle + flow_features"],
-    outputs: ["Unified SOC AlertItem (UUID + UTC ISO)", "CRITICAL | HIGH | MEDIUM | LOW"],
+      "Combines the rule and AI scores to pick a clear risk level (Low to Critical), while merging repeat warnings from the same device every 2.5 seconds.",
+    inputs: ["Rule match (if any)", "AI threat scores & traffic details"],
+    outputs: ["Clear threat alert with ID & timestamp", "Risk level: CRITICAL | HIGH | MEDIUM | LOW"],
     mechanics: [
-      "Deterministic rules take priority; ML triggers on Multiclass >= 0.50, Binary >= 0.55, or (CNN >= 0.65 & Anomaly >= 0.55).",
-      "Escalates DoS/U2R >= 0.90 to CRITICAL; R2L or >= 0.80 to HIGH; Probe or Anomaly >= 0.65 to MEDIUM.",
-      "Deduplicates repeated triggers per (src_ip, attack_family, rule_triggered) within 2.5s.",
+      "Triggers an alert if a security rule matches or AI threat confidence crosses the safety limit.",
+      "Assigns Critical for severe floods/takeovers, High for login attacks, and Medium for scans.",
+      "Waits 2.5 seconds before repeating the same warning for the same source IP.",
     ],
   },
   {
     id: "streaming",
     step: "05",
-    title: "Storage & Live Stream",
-    subtitle: "SQLite + WebSockets",
+    title: "5. Save History & Show Live",
+    subtitle: "Local Database + Live Feed",
     modulePath: "backend/storage/database.py + api/routes.py",
     accent: "#C084FC",
     tintBg: "rgba(192, 132, 252, 0.16)",
     border: "rgba(192, 132, 252, 0.48)",
     icon: Database,
     summary:
-      "Commits alerts and 1-second traffic counters asynchronously to SQLite while streaming live events over WebSocket into the dashboard's 150ms batched Zustand store.",
-    inputs: ["Correlated AlertItem[]", "1.0s pkt/s & bytes/s counters"],
-    outputs: ["SQLite (alerts, traffic_stats)", "WS /ws/alerts + REST /api/* + CSV"],
+      "Saves alerts and traffic speed to your local database and sends live updates straight to your screen without requiring page refreshes.",
+    inputs: ["Scored threat alerts", "Traffic speed every second"],
+    outputs: ["Saved alert history (SQLite)", "Live dashboard stream & CSV export"],
     mechanics: [
-      "Async SQLAlchemy + aiosqlite persists forensic history without stalling inference.",
-      "Broadcasts initial snapshot plus live incremental alert & stats frames over WebSocket.",
-      "Frontend batches updates in 150ms windows for smooth chart rendering.",
+      "Saves alerts in the background so scanning never pauses.",
+      "Streams new alerts and live speed numbers straight to your browser.",
+      "Groups rapid updates smoothly so charts stay easy to read.",
     ],
   },
 ];
-
-import type { DetectionRuleSpec, RuleThresholdKey } from "@/types/nids";
 
 const RULE_COLOR_MAP: Record<string, string> = {
   SYN_FLOOD: "#FCA5A5",
@@ -353,13 +352,13 @@ function TopologyDiagram({
             strokeWidth={isSel("capture") ? 2 : 1.4}
           />
           <SvgText x={30} y={98} fill="#67E8F9" fontSize={10.5} fontWeight="bold">
-            01 · PACKET INGEST
+            01 · WATCH TRAFFIC
           </SvgText>
           <SvgText x={30} y={118} fill="#F8FAFC" fontSize={13} fontWeight="bold">
-            Scapy AsyncSniffer
+            Live Traffic Reader
           </SvgText>
           <SvgText x={30} y={135} fill="#CBD5E1" fontSize={10.5}>
-            IPv4 TCP / UDP / ICMP
+            TCP, UDP &amp; ICMP
           </SvgText>
         </G>
 
@@ -376,13 +375,13 @@ function TopologyDiagram({
             strokeWidth={isSel("features") ? 2 : 1.4}
           />
           <SvgText x={244} y={98} fill="#67E8F9" fontSize={10.5} fontWeight="bold">
-            02 · FEATURE ENGINE
+            02 · SUMMARIZE DATA
           </SvgText>
           <SvgText x={244} y={118} fill="#F8FAFC" fontSize={13} fontWeight="bold">
-            10s Flow Window
+            10s Traffic Window
           </SvgText>
           <SvgText x={244} y={135} fill="#CBD5E1" fontSize={10.5}>
-            45-dim NSL-KDD Vector
+            45 Connection Signals
           </SvgText>
         </G>
 
@@ -399,13 +398,13 @@ function TopologyDiagram({
             strokeWidth={isSel("detection") ? 2 : 1.4}
           />
           <SvgText x={459} y={44} fill="#FCD34D" fontSize={10.5} fontWeight="bold">
-            03A · SIGNATURE RULES
+            03A · SECURITY RULES
           </SvgText>
           <SvgText x={459} y={63} fill="#F8FAFC" fontSize={12.5} fontWeight="bold">
-            SYN · PortScan · ICMP
+            Flood · Scan · Ping
           </SvgText>
           <SvgText x={459} y={79} fill="#CBD5E1" fontSize={10.5}>
-            Stateful Sliding Deques
+            Fast Timed Rules
           </SvgText>
         </G>
 
@@ -422,13 +421,13 @@ function TopologyDiagram({
             strokeWidth={isSel("detection") ? 2 : 1.4}
           />
           <SvgText x={459} y={152} fill="#6EE7B7" fontSize={10.5} fontWeight="bold">
-            03B · ML / DL CORE
+            03B · AI MODELS
           </SvgText>
           <SvgText x={459} y={171} fill="#F8FAFC" fontSize={12.5} fontWeight="bold">
-            RF + 1D-CNN + IsoForest
+            4-Model AI Team
           </SvgText>
           <SvgText x={459} y={187} fill="#CBD5E1" fontSize={10.5}>
-            0.4 RF + 0.6 CNN + Zero-Day
+            Known + Unusual Threats
           </SvgText>
         </G>
 
@@ -590,14 +589,20 @@ export default function ArchitectureScreen() {
   });
 
   const retrainState = retrainStatusQuery.data;
+  const lastCompletedRetrainRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (retrainState?.state === "completed") {
-      void metricsQuery.refetch();
-      void healthQuery.refetch();
+      const completedKey = retrainState.completed_at ?? "completed";
+      if (lastCompletedRetrainRef.current === completedKey) {
+        return;
+      }
+      lastCompletedRetrainRef.current = completedKey;
+      void queryClient.invalidateQueries({ queryKey: ["model-metrics"] });
+      void queryClient.invalidateQueries({ queryKey: ["system-health"] });
       void queryClient.invalidateQueries({ queryKey: ["training-history"] });
     }
-  }, [healthQuery, metricsQuery, queryClient, retrainState?.completed_at, retrainState?.state]);
+  }, [queryClient, retrainState?.completed_at, retrainState?.state]);
 
   useEffect(() => {
     const activeIface = systemProfileQuery.data?.capture_interface;
@@ -790,7 +795,7 @@ export default function ArchitectureScreen() {
               <View>
                 <View className="flex-row items-center gap-2">
                   <Text className="text-[22px] font-black tracking-wide text-[#F8FAFC]">
-                    NIDS ARCHITECTURE
+                    HOW NIDS SENTINEL WORKS
                   </Text>
                   {showHeaderInspector ? (
                     <ChevronUp size={16} color="#67E8F9" />
@@ -799,7 +804,7 @@ export default function ArchitectureScreen() {
                   )}
                 </View>
                 <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
-                  Real-Time Packet Inspection, Feature Extraction &amp; Hybrid Neural Defense
+                  Step-by-step look at how traffic is checked, scored by AI, and turned into alerts
                 </Text>
               </View>
             </Pressable>
@@ -839,7 +844,7 @@ export default function ArchitectureScreen() {
                   >
                     <ShieldCheck size={14} color="#6EE7B7" />
                     <Text className="text-xs font-bold text-[#6EE7B7]">
-                      {health?.models_loaded ? "MODELS ARMED" : "ENGINE CHECK"}
+                      {health?.models_loaded ? "AI MODELS READY" : "CHECKING ENGINE"}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -850,7 +855,7 @@ export default function ArchitectureScreen() {
                   >
                     <Cpu size={14} color="#67E8F9" />
                     <Text className="text-xs font-bold text-[#67E8F9]">
-                      {metrics ? `${metrics.feature_count} FEATURES · 5 CLASSES` : "HYBRID CORE"}
+                      {metrics ? `${metrics.feature_count} SIGNALS · 5 CATEGORIES` : "AI + RULE ENGINE"}
                     </Text>
                   </Pressable>
                 </>
@@ -972,11 +977,11 @@ export default function ArchitectureScreen() {
             <View className="flex-row items-center gap-2">
               <GitBranch size={16} color="#06B6D4" />
               <Text className="text-sm font-bold text-[#F9FAFB]">
-                End-to-End Signal Topology (Tap Any Node or Stage)
+                Step-by-Step Protection Flow (Tap Any Step to Learn More)
               </Text>
             </View>
             <Text className="text-xs text-[#9CA3AF]">
-              1.0s async loop · 10.0s window · 150ms UI batching
+              Checks every 1s · 10s traffic memory · Smooth live updates
             </Text>
           </View>
 
@@ -1143,19 +1148,19 @@ export default function ArchitectureScreen() {
               <View className="flex-row items-center gap-2">
                 <Layers size={18} color="#22D3EE" />
                 <Text className="text-[15px] font-bold text-[#F8FAFC]">
-                  Dual-Track Detection Core
+                  Two-Layer Threat Detection
                 </Text>
               </View>
               <Text className="font-mono text-[11px] font-bold text-[#94A3B8]">
-                SYNCHRONOUS PIPELINE
+                RULES + AI TOGETHER
               </Text>
             </View>
 
             <View className="mt-3 flex-row flex-wrap gap-1.5">
               {([
-                { id: "rules", label: "Signature Track", color: "#FCD34D" },
-                { id: "neural", label: "Neural Track", color: "#6EE7B7" },
-                { id: "fusion", label: "Fusion Gate", color: "#67E8F9" },
+                { id: "rules", label: "Security Rules", color: "#FCD34D" },
+                { id: "neural", label: "AI Models", color: "#6EE7B7" },
+                { id: "fusion", label: "Combined Decision", color: "#67E8F9" },
               ] as const).map((tab) => {
                 const selected = dualTrackTab === tab.id;
                 return (
@@ -1187,17 +1192,17 @@ export default function ArchitectureScreen() {
             >
               <Text className="text-[14px] font-bold text-[#F8FAFC]">
                 {dualTrackTab === "rules"
-                  ? "Track A · Deterministic Signature Deques"
+                  ? "Layer 1 · Fast Security Rules"
                   : dualTrackTab === "neural"
-                  ? "Track B · RF + PyTorch 1D-CNN + IsoForest"
-                  : "Converged Signature + Neural Correlator"}
+                  ? "Layer 2 · 4 AI Security Models"
+                  : "Final Step · Combine Both & Alert"}
               </Text>
               <Text className="mt-1.5 text-[13px] leading-5 text-[#CBD5E1]">
                 {dualTrackTab === "rules"
-                  ? "Lock-free O(1) sliding time windows evaluate SYN floods (5s), port sweeps (10s), ICMP host scans (10s), and payload patterns with sub-millisecond latency."
+                  ? "Instantly spots obvious attacks like connection floods (within 5s), port scanning (within 10s), and ping sweeps in less than a millisecond."
                   : dualTrackTab === "neural"
-                  ? "Scores 45-dimensional NSL-KDD tensors in parallel across Random Forest multiclass classifiers, 1D-CNN sequence filters, and Isolation Forest novelty estimators."
-                  : "Every flow executes Track A deterministic rules alongside Track B neural scoring before passing a 2.5s cooldown dedup gate into the SQLite & WebSocket store."}
+                  ? "Checks 45 traffic measurements at once using Random Forest (type of attack), Deep Learning (pattern matching), and Unusual Behavior detection."
+                  : "Runs both Security Rules and AI Models on every connection, waits 2.5s between duplicate warnings from the same device, and saves alerts to your history."}
               </Text>
             </View>
 
@@ -1254,7 +1259,7 @@ export default function ArchitectureScreen() {
               <View className="flex-row items-center gap-2">
                 <BrainCircuit size={18} color="#6EE7B7" />
                 <Text className="text-[15px] font-bold text-[#F8FAFC]">
-                  ML / DL Ensemble Decision Gate
+                  How AI Decides Safe vs Threat
                 </Text>
               </View>
               {metricsQuery.isLoading ? (
@@ -1270,13 +1275,13 @@ export default function ArchitectureScreen() {
               className="mt-3 gap-2 rounded-xl border p-3.5"
             >
               <Text className="text-[13px] font-bold text-[#67E8F9]">
-                Weighted Binary Score = 0.4 × RF_Binary + 0.6 × 1D-CNN
+                Combined Threat Score = 40% Random Forest + 60% Deep Learning
               </Text>
               <Text className="text-[13px] leading-5 text-[#F8FAFC]">
-                • Attack fires on Multiclass != Normal (&ge; 0.50), Weighted Binary &ge; 0.55, or (CNN &ge; 0.65 &amp; Anomaly &ge; 0.55).
+                • Triggers an alert if the Attack Type model is 50%+ sure, Combined Score is 55%+, or both Deep Learning (65%+) and Unusual Behavior (55%+) agree.
               </Text>
               <Text className="text-[13px] leading-5 text-[#E2E8F0]">
-                • Isolation Forest maps outlier score via 1 / (1 + exp(8 × decision_score)).
+                • Unusual Behavior turns raw distance from normal traffic into a 0%–100% risk score.
               </Text>
             </Pressable>
 
@@ -1316,6 +1321,9 @@ export default function ArchitectureScreen() {
                     {metrics.isolation_forest_auc
                       ? formatPercent(metrics.isolation_forest_auc)
                       : "N/A"}
+                    {metrics.holdout_isolation_forest_auc
+                      ? ` (Holdout ${formatPercent(metrics.holdout_isolation_forest_auc)})`
+                      : ""}
                   </Text>
                 </Pressable>
               </View>
@@ -1327,11 +1335,11 @@ export default function ArchitectureScreen() {
                 <View className="flex-row items-center gap-2">
                   <Network size={15} color="#FCD34D" />
                   <Text className="text-[13px] font-bold text-[#F8FAFC]">
-                    Stateful Signature Thresholds
+                    Built-in Security Rule Limits
                   </Text>
                 </View>
                 <Text className="text-xs font-semibold text-[#CBD5E1]">
-                  Tap rule to expand
+                  Tap any rule to view details
                 </Text>
               </View>
               {activeRules.map((item) => {
@@ -1339,11 +1347,8 @@ export default function ArchitectureScreen() {
                 const ruleColor = RULE_COLOR_MAP[item.rule] ?? "#67E8F9";
                 const windowLabel = item.window_sec > 0 ? `${item.window_sec}s` : "Per-pkt";
                 return (
-                  <Pressable
+                  <View
                     key={item.rule}
-                    onPress={() => setSelectedRule(isOpen ? null : item.rule)}
-                    accessibilityRole="button"
-                    accessibilityState={{ expanded: isOpen }}
                     className="rounded-xl border px-3.5 py-2.5"
                     style={{
                       backgroundColor: isOpen
@@ -1352,25 +1357,31 @@ export default function ArchitectureScreen() {
                       borderColor: isOpen ? ruleColor : SOC_COLORS.borderSubtle,
                     }}
                   >
-                    <View className="flex-row items-center justify-between gap-2">
-                      <Text
-                        className="text-[13px] font-extrabold tracking-wide"
-                        style={{ color: ruleColor }}
-                      >
-                        {item.rule} · {item.severity}
-                      </Text>
-                      <View className="flex-row items-center gap-2">
-                        <Text className="font-mono text-[11px] font-bold text-[#6EE7B7]">
-                          {item.hits} hits
+                    <Pressable
+                      onPress={() => setSelectedRule(isOpen ? null : item.rule)}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: isOpen }}
+                    >
+                      <View className="flex-row items-center justify-between gap-2">
+                        <Text
+                          className="text-[13px] font-extrabold tracking-wide"
+                          style={{ color: ruleColor }}
+                        >
+                          {item.rule} · {item.severity}
                         </Text>
-                        <Text className="text-xs font-semibold text-[#CBD5E1]">
-                          {item.family} ({windowLabel})
-                        </Text>
+                        <View className="flex-row items-center gap-2">
+                          <Text className="font-mono text-[11px] font-bold text-[#6EE7B7]">
+                            {item.hits} hits
+                          </Text>
+                          <Text className="text-xs font-semibold text-[#CBD5E1]">
+                            {item.family} ({windowLabel})
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                    <Text className="mt-1 text-xs leading-5 text-[#E2E8F0]">
-                      {item.description}
-                    </Text>
+                      <Text className="mt-1 text-xs leading-5 text-[#E2E8F0]">
+                        {item.description}
+                      </Text>
+                    </Pressable>
                     {isOpen ? (
                       <View className="mt-2 gap-2 border-t border-[#334155] pt-2">
                         <Text className="font-mono text-xs text-[#67E8F9]">
@@ -1413,7 +1424,7 @@ export default function ArchitectureScreen() {
                         ) : null}
                       </View>
                     ) : null}
-                  </Pressable>
+                  </View>
                 );
               })}
               {ruleTuningMessage ? (
@@ -1448,7 +1459,7 @@ export default function ArchitectureScreen() {
             <View className="flex-row items-center gap-2">
               <Database size={18} color="#6EE7B7" />
               <Text className="text-[15px] font-bold text-[#F8FAFC]">
-                Dataset Upload &amp; Hot-Reload Retraining
+                Upload New Data &amp; Retrain AI
               </Text>
             </View>
             <Text className="font-mono text-xs font-bold uppercase text-[#67E8F9]">
@@ -1462,9 +1473,8 @@ export default function ArchitectureScreen() {
           </View>
 
           <Text className="mt-1.5 text-xs leading-5 text-[#CBD5E1]">
-            Upload a validated CSV/TXT flow dataset (NSL-KDD, UNSW-NB15, or CIC-style aliases)
-            and retrain the Random Forest, Isolation Forest, and 1D-CNN ensemble with zero-downtime
-            hot-reload (CUDA auto-enabled, batch 1024, early stopping patience 3).
+            Upload your own CSV or TXT traffic dataset (NSL-KDD, UNSW-NB15, or CIC formats) and
+            retrain all AI models in the background without restarting or interrupting monitoring.
           </Text>
 
           {retrainState?.state === "running" ? (
@@ -1540,8 +1550,8 @@ export default function ArchitectureScreen() {
               >
                 <Text className="text-xs font-bold text-[#67E8F9]">
                   {uploadedDataset
-                    ? `Uploaded: ${uploadedDataset.filename} (${uploadedDataset.rows} rows)`
-                    : "Upload CSV / TXT Dataset"}
+                    ? `Ready: ${uploadedDataset.filename} (${uploadedDataset.rows} rows)`
+                    : "Choose CSV / TXT File"}
                 </Text>
               </Pressable>
             ) : null}
@@ -1559,10 +1569,10 @@ export default function ArchitectureScreen() {
             >
               <Text className="text-xs font-bold text-[#6EE7B7]">
                 {retrainState?.state === "running"
-                  ? "Retraining & Reloading..."
+                  ? "Training & Updating AI..."
                   : isReadOnly
-                    ? "Admin Sign In to Retrain"
-                    : "Retrain & Hot-Reload Models"}
+                    ? "Sign In as Admin to Retrain"
+                    : "Retrain & Update AI Models"}
               </Text>
             </Pressable>
           </View>
@@ -1590,7 +1600,7 @@ export default function ArchitectureScreen() {
             <View className="flex-row items-center gap-2">
               <Layers size={18} color="#67E8F9" />
               <Text className="text-[15px] font-bold text-[#F8FAFC]">
-                Runtime Safeguards &amp; API Transport
+                System Safety Limits &amp; Connections
               </Text>
             </View>
             <Text className="text-xs font-semibold text-[#CBD5E1]">
@@ -1717,7 +1727,7 @@ export default function ArchitectureScreen() {
             <View className="flex-row items-center gap-2">
               <Radio size={18} color="#6EE7B7" />
               <Text className="text-[15px] font-bold text-[#F8FAFC]">
-                Centralized Sensor Fleet Overview
+                Connected Monitoring Sensors
               </Text>
             </View>
             <Text className="font-mono text-xs font-bold text-[#67E8F9]">
@@ -1729,7 +1739,7 @@ export default function ArchitectureScreen() {
             {sensors.length === 0 ? (
               <View style={SURFACE_NESTED_STYLE} className="rounded-xl border p-3">
                 <Text className="text-xs text-[#94A3B8]">
-                  Loading sensor fleet telemetry...
+                  Checking connected monitoring sensors...
                 </Text>
               </View>
             ) : (

@@ -139,11 +139,11 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
           </View>
           <View>
             <Text className="text-[15px] font-bold text-[#F8FAFC]">
-              Live Traffic Throughput
+              Live Network Activity
             </Text>
             <Text className="text-xs font-medium text-[#CBD5E1]">
-              {metricMode === "threats" ? "Threat detections" : "Packets/sec"} ·{" "}
-              {visibleData.length}/{windowSpan} intervals
+              {metricMode === "threats" ? "Threats per second" : "Packets per second"} · Last{" "}
+              {visibleData.length}s
             </Text>
           </View>
         </View>
@@ -181,7 +181,7 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
                         : "#CBD5E1",
                     }}
                   >
-                    {mode === "packets" ? "Pkt/s" : "Threats"}
+                    {mode === "packets" ? "Traffic" : "Threats"}
                   </Text>
                 </Pressable>
               );
@@ -212,7 +212,7 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
                     className="font-mono text-xs font-bold"
                     style={{ color: selected ? "#67E8F9" : "#CBD5E1" }}
                   >
-                    {span}t
+                    {span}s
                   </Text>
                 </Pressable>
               );
@@ -249,11 +249,10 @@ export function ThroughputChart({ data, stats }: ThroughputChartProps) {
         >
           <Activity size={26} color="#67E8F9" />
           <Text className="mt-2.5 text-sm font-bold text-[#F8FAFC]">
-            Awaiting Packet Telemetry
+            Waiting for Network Activity
           </Text>
           <Text className="mt-1 text-center text-[13px] text-[#CBD5E1]">
-            Connect to the FastAPI stream with Live Capture active to plot
-            real-time packet throughput.
+            Start monitoring or run a test attack to see live network traffic plotted here.
           </Text>
         </View>
       ) : (

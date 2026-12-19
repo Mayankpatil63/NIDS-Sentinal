@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
     create_async_engine,
 )
+from sqlalchemy.pool import NullPool
 
 from backend.api.validation import (
     escape_like_pattern,
@@ -42,7 +43,10 @@ def get_engine() -> AsyncEngine:
     global _engine, _session_factory, _current_db_url
     target_url = get_db_url()
     if _engine is None or _current_db_url != target_url:
-        _engine = create_async_engine(target_url, echo=False, future=True)
+        engine_kwargs: dict[str, Any] = {"echo": False, "future": True}
+        if target_url.startswith("sqlite") and ":memory:" not in target_url:
+            engine_kwargs["poolclass"] = NullPool
+        _engine = create_async_engine(target_url, **engine_kwargs)
         _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
         _current_db_url = target_url
     return _engine
@@ -61,6 +65,8 @@ async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         if engine.url.get_backend_name() == "sqlite":
+            await conn.execute(text("PRAGMA journal_mode=WAL"))
+            await conn.execute(text("PRAGMA busy_timeout=5000"))
             cols = (await conn.execute(text("PRAGMA table_info(alerts)"))).fetchall()
             col_names = {row[1] for row in cols}
             if "alert_status" not in col_names:

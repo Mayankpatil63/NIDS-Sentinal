@@ -7,11 +7,11 @@ import type { CaptureMode, SimulationScenario } from "@/types/nids";
 
 const SIM_SCENARIOS: { id: SimulationScenario; label: string; accent: string }[] = [
   { id: "normal", label: "Normal", accent: "#22D3EE" },
-  { id: "syn_flood", label: "SYN Flood", accent: "#EF4444" },
+  { id: "syn_flood", label: "Traffic Flood", accent: "#EF4444" },
   { id: "port_scan", label: "Port Scan", accent: "#F59E0B" },
-  { id: "icmp_sweep", label: "ICMP Sweep", accent: "#38BDF8" },
-  { id: "sqli", label: "SQLi", accent: "#FB7185" },
-  { id: "brute_force", label: "Brute Force", accent: "#F97316" },
+  { id: "icmp_sweep", label: "Ping Sweep", accent: "#38BDF8" },
+  { id: "sqli", label: "Web Attack", accent: "#FB7185" },
+  { id: "brute_force", label: "Login Attack", accent: "#F97316" },
   { id: "mixed", label: "Mixed", accent: "#A78BFA" },
   { id: "stop", label: "Stop", accent: "#94A3B8" },
 ];
@@ -100,7 +100,7 @@ export function LiveCaptureControls({
           className="flex-row flex-wrap items-center gap-2.5 rounded-xl border border-transparent py-1 pr-2"
         >
           <Text className="text-[15px] font-bold text-[#F8FAFC]">
-            Packet Capture Engine
+            Network Monitoring
           </Text>
           <View
             className="flex-row items-center gap-1.5 rounded-full border px-3 py-1"
@@ -138,10 +138,10 @@ export function LiveCaptureControls({
               }}
             >
               {isLive
-                ? "Live NIC Active"
+                ? "Monitoring On"
                 : hasDriverWarning
-                  ? "No Pcap Driver"
-                  : "Capture Paused"}
+                  ? "Driver Missing"
+                  : "Paused"}
             </Text>
           </View>
           <View
@@ -188,7 +188,7 @@ export function LiveCaptureControls({
                 className="text-[13px] font-bold"
                 style={{ color: isLive ? "#6EE7B7" : "#CBD5E1" }}
               >
-                {allowLiveCapture ? "Live Capture" : "Live Disabled"}
+                {allowLiveCapture ? "Start Monitoring" : "Live Disabled"}
               </Text>
             </Pressable>
 
@@ -246,7 +246,7 @@ export function LiveCaptureControls({
             >
               <FileUp size={14} color="#67E8F9" />
               <Text className="text-[13px] font-bold text-[#67E8F9]">
-                {pcapPending ? "Replaying..." : "Replay PCAP"}
+                {pcapPending ? "Checking..." : "Test Saved File"}
               </Text>
             </Pressable>
           ) : null}
@@ -270,15 +270,14 @@ export function LiveCaptureControls({
       </View>
 
       <Text className="mt-3 text-[13px] leading-5 text-[#CBD5E1]">
-        Inspects live IPv4 TCP, UDP, and ICMP traffic through Scapy AsyncSniffer, a
-        10s sliding-window NSL-KDD flow extractor, stateful signature rules, and
-        the trained RF, Isolation Forest, and 1D-CNN ensemble.
+        Watches your live network traffic for attacks using built-in security
+        rules and trained AI models.
       </Text>
 
       {hasDriverWarning ? (
         <View className="mt-2.5 rounded-xl border border-[#F59E0B]/45 bg-[#F59E0B]/10 px-3 py-2">
           <Text className="text-xs font-medium text-[#FCD34D]">
-            {fallbackReason} Simulator and Replay PCAP remain ready.
+            {fallbackReason} Test Attack Simulator and Test Saved File are still ready.
           </Text>
         </View>
       ) : null}
@@ -293,10 +292,10 @@ export function LiveCaptureControls({
         <View className="mt-3 border-t border-[#1E293B] pt-3">
           <View className="mb-2 flex-row items-center justify-between gap-2">
             <Text className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
-              Attack &amp; Traffic Simulator
+              Test Attack Simulator
             </Text>
             <Text className="font-mono text-[11px] font-bold text-[#67E8F9]">
-              {activeScenario === "stop" ? "IDLE" : `ACTIVE: ${activeScenario.toUpperCase()}`}
+              {activeScenario === "stop" ? "OFF" : `RUNNING: ${activeScenario.toUpperCase()}`}
             </Text>
           </View>
           <View className="flex-row flex-wrap gap-1.5">
@@ -340,10 +339,10 @@ export function LiveCaptureControls({
       {showSpecs ? (
         <View className="mt-3.5 flex-row flex-wrap gap-2.5 border-t border-[#334155] pt-3.5">
           {[
-            { label: "Filter", value: "BPF ip (TCP/UDP/ICMP)" },
-            { label: "Queue Cap", value: "2,000 packet events" },
-            { label: "Flow Window", value: "10.0s sliding deque" },
-            { label: "Alert Buffer", value: `${alertCount} / 150 in UI` },
+            { label: "Traffic Checked", value: "TCP, UDP & ICMP" },
+            { label: "Packet Buffer", value: "Up to 2,000 packets" },
+            { label: "Memory Window", value: "Last 10 seconds" },
+            { label: "Alerts Shown", value: `${alertCount} / 150` },
           ].map((item) => (
             <View
               key={item.label}

@@ -239,7 +239,7 @@ export default function RootLayout() {
               <Tabs.Screen
                 name="architecture"
                 options={{
-                  title: "Architecture",
+                  title: "How It Works",
                   tabBarIcon: ({ color, size }) => (
                     <Workflow size={size} color={color} />
                   ),

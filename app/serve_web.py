@@ -40,20 +40,25 @@ def _build_csp_connect_src() -> str:
         return override
     sources = ["'self'", "ws:", "wss:"]
     for origin in (API_ORIGIN, PUBLIC_API_ORIGIN):
-        if origin and origin.startswith(("http://127.0.0.1", "http://localhost")) or origin == PUBLIC_API_ORIGIN and origin:
+        if origin and (
+            origin.startswith(("http://127.0.0.1", "http://localhost"))
+            or origin == PUBLIC_API_ORIGIN
+        ):
             ws_origin = origin.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
             for candidate in (origin, ws_origin):
                 if candidate not in sources:
                     sources.append(candidate)
-    if "http://127.0.0.1:8005" not in sources and WEB_HOST in ("127.0.0.1", "localhost"):
-        sources.extend(
-            [
-                "http://127.0.0.1:8005",
-                "http://localhost:8005",
-                "ws://127.0.0.1:8005",
-                "ws://localhost:8005",
-            ]
-        )
+    if WEB_HOST in ("127.0.0.1", "localhost", "0.0.0.0"):
+        api_tail = API_ORIGIN.rsplit("/", 1)[-1]
+        api_port = api_tail.rsplit(":", 1)[-1] if ":" in api_tail else "8005"
+        for candidate in (
+            f"http://127.0.0.1:{api_port}",
+            f"http://localhost:{api_port}",
+            f"ws://127.0.0.1:{api_port}",
+            f"ws://localhost:{api_port}",
+        ):
+            if candidate not in sources:
+                sources.append(candidate)
     return " ".join(sources)
 
 
@@ -248,4 +253,12 @@ app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 if __name__ == "__main__":
-    uvicorn.run(app, host=WEB_HOST, port=WEB_PORT, log_level="info")
+    uvicorn_kwargs: dict[str, object] = {
+        "host": WEB_HOST,
+        "port": WEB_PORT,
+        "log_level": "info",
+    }
+    if os.name == "nt":
+        # Avoid Python/Windows ProactorEventLoop closing the listening socket on WinError 64.
+        uvicorn_kwargs["loop"] = "asyncio:SelectorEventLoop"
+    uvicorn.run(app, **uvicorn_kwargs)  # type: ignore[arg-type]

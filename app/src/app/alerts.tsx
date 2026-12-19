@@ -192,7 +192,7 @@ export default function AlertsHistoryScreen() {
             <View>
               <View className="flex-row items-center gap-2">
                 <Text className="text-[22px] font-black tracking-wide text-[#F8FAFC]">
-                  ALERT HISTORY &amp; BENCHMARKS
+                  PAST ALERTS &amp; AI ACCURACY
                 </Text>
                 {showHeaderStats ? (
                   <ChevronUp size={15} color="#67E8F9" />
@@ -201,7 +201,7 @@ export default function AlertsHistoryScreen() {
                 )}
               </View>
               <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
-                Persisted SQLite audit log &amp; NSL-KDD model evaluation
+                Search past security alerts and check how accurate the AI models are
               </Text>
             </View>
           </Pressable>
@@ -282,12 +282,12 @@ export default function AlertsHistoryScreen() {
           <View className="flex-row items-center gap-2">
             <BrainCircuit size={17} color="#6EE7B7" />
             <Text className="text-[15px] font-bold text-[#F8FAFC]">
-              Detection Model Benchmarks
+              AI Model Accuracy
             </Text>
           </View>
           {metrics ? (
             <Text className="text-xs font-medium text-[#CBD5E1]">
-              Trained {formatDateTime(metrics.trained_at)} · Tap model to inspect
+              Last trained {formatDateTime(metrics.trained_at)} · Tap any card for details
             </Text>
           ) : null}
         </View>
@@ -346,7 +346,7 @@ export default function AlertsHistoryScreen() {
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
-                    RF Binary Acc
+                    Threat vs Safe
                   </Text>
                   <Cpu size={16} color="#67E8F9" />
                 </View>
@@ -357,7 +357,7 @@ export default function AlertsHistoryScreen() {
                   {formatPercent(metrics.binary_accuracy)}
                 </Text>
                 <Text className="mt-1 text-xs font-medium text-[#CBD5E1]">
-                  Attack vs Normal
+                  Spots dangerous traffic (RF)
                 </Text>
               </Pressable>
 
@@ -386,7 +386,7 @@ export default function AlertsHistoryScreen() {
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
-                    RF Multiclass
+                    Attack Type
                   </Text>
                   <ChartLine size={16} color="#6EE7B7" />
                 </View>
@@ -397,7 +397,7 @@ export default function AlertsHistoryScreen() {
                   {formatPercent(metrics.multiclass_accuracy)}
                 </Text>
                 <Text className="mt-1 text-xs font-medium text-[#CBD5E1]">
-                  Macro F1: {formatPercent(metrics.multiclass_f1)}
+                  Names the attack kind (F1: {formatPercent(metrics.multiclass_f1)})
                 </Text>
               </Pressable>
 
@@ -422,7 +422,7 @@ export default function AlertsHistoryScreen() {
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
-                    1D-CNN Acc
+                    Deep Learning
                   </Text>
                   <Layers size={16} color="#38BDF8" />
                 </View>
@@ -433,7 +433,7 @@ export default function AlertsHistoryScreen() {
                   {formatPercent(metrics.cnn_accuracy)}
                 </Text>
                 <Text className="mt-1 text-xs font-medium text-[#CBD5E1]">
-                  PyTorch deep classifier
+                  Finds complex patterns (1D-CNN)
                 </Text>
               </Pressable>
 
@@ -458,7 +458,7 @@ export default function AlertsHistoryScreen() {
               >
                 <View className="flex-row items-center justify-between">
                   <Text className="text-xs font-bold uppercase text-[#CBD5E1]">
-                    Isolation Forest
+                    Unusual Behavior
                   </Text>
                   <BrainCircuit size={16} color="#FCD34D" />
                 </View>
@@ -466,10 +466,12 @@ export default function AlertsHistoryScreen() {
                   style={{ fontVariant: ["tabular-nums"] }}
                   className="mt-2 text-[28px] font-black text-[#FCD34D]"
                 >
-                  {formatPercent(metrics.isolation_forest_contamination)}
+                  {metrics.isolation_forest_auc !== undefined
+                    ? formatPercent(metrics.isolation_forest_auc)
+                    : formatPercent(metrics.isolation_forest_contamination)}
                 </Text>
                 <Text className="mt-1 text-xs font-medium text-[#CBD5E1]">
-                  Zero-day anomaly rate
+                  Catches brand-new threats (ROC-AUC)
                 </Text>
               </Pressable>
             </View>
@@ -508,12 +510,19 @@ export default function AlertsHistoryScreen() {
                     </Text>
                   ) : (
                     <Text className="font-mono text-[13px] font-semibold text-[#FCD34D]">
-                      Isolation Forest · Contamination:{" "}
-                      {formatPercent(metrics.isolation_forest_contamination)} · Outlier AUC:{" "}
+                      Isolation Forest · Val AUC:{" "}
                       {metrics.isolation_forest_auc !== undefined
                         ? formatPercent(metrics.isolation_forest_auc)
                         : "N/A"}{" "}
-                      · Zero-day trigger: CNN &gt;= 0.65 &amp; Anom &gt;= 0.55
+                      · Holdout AUC:{" "}
+                      {metrics.holdout_isolation_forest_auc !== undefined
+                        ? formatPercent(metrics.holdout_isolation_forest_auc)
+                        : "N/A"}{" "}
+                      · Val FPR:{" "}
+                      {metrics.isolation_forest_false_positive_rate !== undefined
+                        ? formatPercent(metrics.isolation_forest_false_positive_rate)
+                        : "N/A"}{" "}
+                      · Contam: {formatPercent(metrics.isolation_forest_contamination)}
                     </Text>
                   )}
                 </View>
@@ -601,7 +610,7 @@ export default function AlertsHistoryScreen() {
             value={searchQuery}
             onChangeText={handleSearchChange}
             maxLength={128}
-            placeholder="Search by IP, port, service, rule, or attack family..."
+            placeholder="Search by IP address, port, attack type, or summary..."
             placeholderTextColor="#94A3B8"
             accessibilityLabel="Search historical alerts"
             style={{ fontSize: 15 }}
@@ -674,7 +683,7 @@ export default function AlertsHistoryScreen() {
         <View className="flex-row flex-wrap items-center justify-between gap-2.5 border-t border-[#334155] pt-3">
           <View className="flex-row flex-wrap items-center gap-2">
             <Text className="mr-1 text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-              Proto
+              Protocol
             </Text>
             {PROTOCOL_OPTIONS.map((proto) => {
               const selected = protocolFilter === proto;

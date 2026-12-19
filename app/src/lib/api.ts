@@ -87,14 +87,14 @@ export function getApiBaseUrl(): string {
       (port === "8081" || port === "19006")
     ) {
       const httpProto = protocol === "https:" ? "https:" : "http:";
-      return `${httpProto}//${hostname}:${DEFAULT_API_PORT}`;
+      return `${httpProto}//127.0.0.1:${DEFAULT_API_PORT}`;
     }
     if (origin && /^https?:\/\/.+/.test(origin)) {
       return origin.replace(/\/+$/, "");
     }
   }
 
-  return `http://localhost:${DEFAULT_API_PORT}`;
+  return `http://127.0.0.1:${DEFAULT_API_PORT}`;
 }
 
 function buildWsUrl(path: string): string {

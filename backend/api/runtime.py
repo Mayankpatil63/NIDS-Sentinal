@@ -432,9 +432,12 @@ class NidsRuntime:
             self._window_bytes += sum(max(0, int(ev.length)) for ev in events)
 
             rule_hits = [self.rule_engine.evaluate(ev) for ev, _ in pairs]
-            ml_scores_list = self.ml_engine.score_batch([feat for _, feat in pairs])
-            t2 = time.perf_counter()
+        ml_scores_list = await asyncio.to_thread(
+            self.ml_engine.score_batch, [feat for _, feat in pairs]
+        )
+        t2 = time.perf_counter()
 
+        async with self._pipeline_lock:
             alerts: list[dict[str, Any]] = []
             for (ev, feat), r_hit, ml_sc in zip(pairs, rule_hits, ml_scores_list):
                 alert = self.correlator._build_alert(
@@ -454,7 +457,19 @@ class NidsRuntime:
                 ev,
                 ml_scores=ml_sc,
                 rule_hit=r_hit,
-                action="BLOCK" if (r_hit is not None or ml_sc.get("is_attack")) else "PASS",
+                action=(
+                    "BLOCK"
+                    if (
+                        r_hit is not None
+                        or ml_sc.get("binary_attack_prob", 0.0) >= 0.72
+                        or (ml_sc.get("is_attack") and ml_sc.get("ml_confidence", 0.0) >= 0.75)
+                    )
+                    else (
+                        "WARN"
+                        if (ml_sc.get("is_attack") or ml_sc.get("anomaly_score", 0.0) >= 0.55)
+                        else "PASS"
+                    )
+                ),
                 latency_ms=(t3 - t0) * 1000.0 / max(1, len(events)),
             )
             for (ev, _), r_hit, ml_sc in zip(pairs, rule_hits, ml_scores_list)
@@ -690,6 +705,8 @@ class NidsRuntime:
                 raise ValidationError(
                     "Live NIC packet capture is disabled on this server (NIDS_ALLOW_LIVE_CAPTURE=false)."
                 )
+            self.scenario = "stop"
+            self.simulator.configure("stop")
             started, reason = self.sniffer.start(interface=clean_iface)
             if started:
                 self.mode = "live"
@@ -723,8 +740,10 @@ class NidsRuntime:
             pairs = [self.flow_extractor.process_packet(ev) for ev in events]
             t1 = time.perf_counter()
             rule_hits = [self.rule_engine.evaluate(ev) for ev, _ in pairs]
-            ml_scores_list = self.ml_engine.score_batch([feat for _, feat in pairs])
-            t2 = time.perf_counter()
+        ml_scores_list = await asyncio.to_thread(
+            self.ml_engine.score_batch, [feat for _, feat in pairs]
+        )
+        t2 = time.perf_counter()
 
         sample_slice = list(zip(pairs, rule_hits, ml_scores_list))[:12]
         t3 = time.perf_counter()

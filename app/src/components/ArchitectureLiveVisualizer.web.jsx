@@ -4,11 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getWsTelemetryUrl } from '@/lib/api';
 
 const NODE_DEFS = [
-  { id: 'capture', step: '01', label: 'Packet Capture', sub: 'NIC / Scapy' },
-  { id: 'extractor', step: '02', label: 'Flow & Features', sub: '10s NSL-KDD' },
-  { id: 'detector', step: '03', label: 'Detection Engine', sub: 'Rules + ML/DL' },
-  { id: 'scorer', step: '04', label: 'Risk & Scorer', sub: 'Correlator' },
-  { id: 'responder', step: '05', label: 'Response / FW', sub: 'Policy Action' },
+  { id: 'capture', step: '01', label: 'Traffic Capture', sub: 'Wi-Fi / Ethernet' },
+  { id: 'extractor', step: '02', label: 'Traffic Summary', sub: '10s Window' },
+  { id: 'detector', step: '03', label: 'Security & AI Check', sub: 'Rules + AI Models' },
+  { id: 'scorer', step: '04', label: 'Risk Grader', sub: 'Filter Noise' },
+  { id: 'responder', step: '05', label: 'Final Action', sub: 'Alert / Allow' },
 ];
 
 const MONO_FONT =
@@ -1090,11 +1090,11 @@ const ArchitectureLiveVisualizer = ({
                 color: '#F8FAFC',
               }}
             >
-              LIVE NIDS SYSTEM PIPELINE VISUALIZER
+              LIVE TRAFFIC FLOW VISUALIZER
             </span>
           </div>
           <div style={{ fontSize: 12, color: '#CBD5E1', marginTop: 4 }}>
-            HORIZONTAL PACKET DENDRITES → 45-FEATURE SPECTRUM GATE → ALLUVIAL NEURAL RIBBONS
+            WATCH LIVE NETWORK PACKETS MOVE FROM CAPTURE TO SECURITY CHECK TO FINAL ACTION
           </div>
         </div>
 
@@ -1111,7 +1111,7 @@ const ArchitectureLiveVisualizer = ({
               letterSpacing: '0.04em',
             }}
           >
-            {streamMode === 'demo' ? 'DEMO SANDBOX ACTIVE' : 'REAL LIVE TELEMETRY'}
+            {streamMode === 'demo' ? 'SAFE DEMO MODE' : 'LIVE NETWORK'}
           </span>
           <span
             style={{
@@ -1130,12 +1130,12 @@ const ArchitectureLiveVisualizer = ({
             }}
           >
             {streamMode === 'demo'
-              ? `SCENARIO: ${String(lastScenario).toUpperCase()}`
+              ? `TEST: ${String(lastScenario).toUpperCase()}`
               : wsState === 'connected'
-                ? 'WS /ws/telemetry CONNECTED'
+                ? 'LIVE STREAM CONNECTED'
                 : wsState === 'connecting'
-                  ? 'WS CONNECTING...'
-                  : 'WS DISCONNECTED'}
+                  ? 'CONNECTING...'
+                  : 'DISCONNECTED'}
           </span>
         </div>
       </div>
@@ -1467,7 +1467,7 @@ const ArchitectureLiveVisualizer = ({
             }}
           >
             <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
-              LIVE PACKET &amp; DETECTION STREAM
+              RECENT CHECKED CONNECTIONS
             </span>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               {selectedNode ? (
@@ -1508,7 +1508,7 @@ const ArchitectureLiveVisualizer = ({
               <div style={{ color: '#CBD5E1', paddingTop: 18 }}>
                 {selectedNodeId
                   ? `No events matching ${selectedNode?.label ?? selectedNodeId} filter yet.`
-                  : 'Waiting for packet telemetry or burst injection...'}
+                  : 'Waiting for network activity or a test burst...'}
               </div>
             ) : (
               filteredEventLog.map(ev => {
@@ -1581,7 +1581,7 @@ const ArchitectureLiveVisualizer = ({
             }}
           >
             <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC' }}>
-              ANOMALY &amp; THROUGHPUT SPARKLINE
+              TRAFFIC SPEED &amp; RISK GRAPH
             </span>
             <div style={{ display: 'flex', gap: 10, fontSize: 11.5 }}>
               <span style={{ color: '#67E8F9', fontWeight: 700 }}>
@@ -1636,7 +1636,7 @@ const ArchitectureLiveVisualizer = ({
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: 12, fontWeight: 800, color: '#F8FAFC', letterSpacing: '0.04em' }}>
-              TELEMETRY SOURCE &amp; MODE LOCK
+              DATA SOURCE &amp; TEST CONTROLS
             </span>
           </div>
 
@@ -1666,7 +1666,7 @@ const ArchitectureLiveVisualizer = ({
                 color: streamMode === 'live' ? '#22D3EE' : '#94A3B8',
               }}
             >
-              Real Live Stream
+              Live Network
             </button>
             <button
               type="button"
@@ -1683,14 +1683,14 @@ const ArchitectureLiveVisualizer = ({
                 color: streamMode === 'demo' ? '#FBBF24' : '#94A3B8',
               }}
             >
-              Demo Sandbox
+              Safe Demo Mode
             </button>
           </div>
 
           {streamMode === 'demo' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ fontSize: 10.5, color: '#FCD34D', letterSpacing: '0.03em' }}>
-                SIMULATION SANDBOX: Synthetic packet bursts stay isolated from Real Live telemetry.
+                SAFE DEMO MODE: Test bursts stay separate from your real network.
               </div>
               <div
                 style={{
@@ -1724,7 +1724,7 @@ const ArchitectureLiveVisualizer = ({
           ) : !isReadOnly ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ fontSize: 10.5, color: '#67E8F9', letterSpacing: '0.03em' }}>
-                ADMIN LIVE TEST INJECT: Dispatches controlled bursts through /ws/telemetry engine.
+                LIVE TEST BURST: Sends test traffic through the real detection engine.
               </div>
               <div
                 style={{
@@ -1773,10 +1773,10 @@ const ArchitectureLiveVisualizer = ({
               }}
             >
               <div style={{ fontSize: 11, fontWeight: 700, color: '#67E8F9' }}>
-                LIVE TELEMETRY LOCKED (VIEWER READ-ONLY)
+                ADMIN SIGN-IN REQUIRED (VIEW ONLY)
               </div>
               <div style={{ fontSize: 11, lineHeight: 1.45, color: '#94A3B8' }}>
-                Sign in as admin to inject live telemetry verification bursts or open the isolated Demo Sandbox.
+                Sign in as admin to run live attack tests or open the Safe Demo Mode.
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {onRequestLogin ? (

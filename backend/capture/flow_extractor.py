@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from collections import deque
+from collections import defaultdict, deque
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -58,7 +58,12 @@ class PacketEvent:
     payload_hints: dict[str, Any] = field(default_factory=dict)
 
 
-def infer_service(protocol: str, dst_port: int, explicit_service: str | None = None) -> str:
+def infer_service(
+    protocol: str,
+    dst_port: int,
+    explicit_service: str | None = None,
+    src_port: int | None = None,
+) -> str:
     """Resolve an NSL-KDD-compatible service label from protocol and port."""
     proto = protocol.lower()
     if explicit_service and explicit_service in SERVICE_VALUES:
@@ -67,6 +72,8 @@ def infer_service(protocol: str, dst_port: int, explicit_service: str | None = N
         return "eco_i"
     if dst_port in PORT_SERVICE_MAP:
         return PORT_SERVICE_MAP[dst_port]
+    if src_port is not None and dst_port >= 1024 and src_port in PORT_SERVICE_MAP:
+        return PORT_SERVICE_MAP[src_port]
     if dst_port < 1024 or dst_port in PRIVATE_PORTS:
         return "private"
     return "other"
@@ -115,13 +122,66 @@ class FlowWindowExtractor:
     def __init__(self, window_seconds: float = 10.0, max_events: int = 4000) -> None:
         self.window_seconds = window_seconds
         self.max_events = max_events
-        self._window: deque[_WindowRecord] = deque(maxlen=max_events)
+        self._window: deque[_WindowRecord] = deque()
         self._flows: dict[tuple[str, str, int, str], _FlowAccumulator] = {}
+
+        # O(1) sliding-window counters maintained symmetrically on append/evict
+        self._dst_count: dict[str, int] = defaultdict(int)
+        self._dst_serror: dict[str, int] = defaultdict(int)
+        self._dst_rerror: dict[str, int] = defaultdict(int)
+        self._svc_count: dict[str, int] = defaultdict(int)
+        self._svc_serror: dict[str, int] = defaultdict(int)
+        self._svc_rerror: dict[str, int] = defaultdict(int)
+        self._dst_svc_count: dict[tuple[str, str], int] = defaultdict(int)
+        self._dst_svc_ephem_count: dict[tuple[str, str], int] = defaultdict(int)
+        self._dst_port_count: dict[tuple[str, int], int] = defaultdict(int)
+        self._svc_dst_count: dict[tuple[str, str], int] = defaultdict(int)
+        self._svc_distinct_hosts: dict[str, set[str]] = defaultdict(set)
+
+    @staticmethod
+    def _add_count(mapping: dict[Any, int], key: Any, delta: int) -> None:
+        nxt = mapping[key] + delta
+        if nxt <= 0:
+            mapping.pop(key, None)
+        else:
+            mapping[key] = nxt
+
+    def _apply_record_delta(self, rec: _WindowRecord, delta: int) -> None:
+        dst_ip = rec.event.dst_ip
+        svc = rec.service
+        dport = rec.event.dst_port
+
+        self._add_count(self._dst_count, dst_ip, delta)
+        if rec.is_serror:
+            self._add_count(self._dst_serror, dst_ip, delta)
+            self._add_count(self._svc_serror, svc, delta)
+        if rec.is_rerror:
+            self._add_count(self._dst_rerror, dst_ip, delta)
+            self._add_count(self._svc_rerror, svc, delta)
+
+        self._add_count(self._svc_count, svc, delta)
+        self._add_count(self._dst_svc_count, (dst_ip, svc), delta)
+        if dport >= 49152:
+            self._add_count(self._dst_svc_ephem_count, (dst_ip, svc), delta)
+        self._add_count(self._dst_port_count, (dst_ip, dport), delta)
+
+        svc_dst_key = (svc, dst_ip)
+        nxt_host = self._svc_dst_count[svc_dst_key] + delta
+        if nxt_host <= 0:
+            self._svc_dst_count.pop(svc_dst_key, None)
+            hosts = self._svc_distinct_hosts.get(svc)
+            if hosts is not None:
+                hosts.discard(dst_ip)
+                if not hosts:
+                    self._svc_distinct_hosts.pop(svc, None)
+        else:
+            self._svc_dst_count[svc_dst_key] = nxt_host
+            self._svc_distinct_hosts[svc].add(dst_ip)
 
     def _evict_expired(self, now: float) -> None:
         cutoff = now - self.window_seconds
         while self._window and self._window[0].event.timestamp < cutoff:
-            self._window.popleft()
+            self._apply_record_delta(self._window.popleft(), -1)
 
         if len(self._flows) > 2048:
             stale_keys = [
@@ -138,7 +198,7 @@ class FlowWindowExtractor:
         if proto not in ("tcp", "udp", "icmp"):
             proto = "tcp"
 
-        service = infer_service(proto, event.dst_port, event.service)
+        service = infer_service(proto, event.dst_port, event.service, src_port=event.src_port)
         nsl_flag = normalize_nsl_flag(proto, event.flags)
         is_serror = nsl_flag in ("S0", "SH")
         is_rerror = nsl_flag in ("REJ", "RSTO")
@@ -158,7 +218,7 @@ class FlowWindowExtractor:
             acc.dst_bytes = int(hints["dst_bytes"])
         elif nsl_flag == "SF" and proto == "tcp":
             acc.dst_bytes += max(64, int(event.length * 1.4))
-        elif proto == "udp" and service == "dns":
+        elif proto == "udp" and (service == "dns" or (event.dst_port >= 49152 and event.src_port < 49152)):
             acc.dst_bytes += max(96, int(event.length * 1.8))
 
         if nsl_flag in ("S0", "SH"):
@@ -176,34 +236,36 @@ class FlowWindowExtractor:
             is_serror=is_serror,
             is_rerror=is_rerror,
         )
+        while len(self._window) >= self.max_events:
+            self._apply_record_delta(self._window.popleft(), -1)
         self._window.append(record)
+        self._apply_record_delta(record, 1)
 
-        same_dst = [r for r in self._window if r.event.dst_ip == event.dst_ip]
-        same_srv = [r for r in self._window if r.service == service]
+        count = max(1, self._dst_count.get(event.dst_ip, 0))
+        srv_count = max(1, self._svc_count.get(service, 0))
 
-        count = max(1, len(same_dst))
-        srv_count = max(1, len(same_srv))
+        serror_rate = self._dst_serror.get(event.dst_ip, 0) / count
+        srv_serror_rate = self._svc_serror.get(service, 0) / srv_count
+        rerror_rate = self._dst_rerror.get(event.dst_ip, 0) / count
+        srv_rerror_rate = self._svc_rerror.get(service, 0) / srv_count
 
-        serror_rate = sum(1 for r in same_dst if r.is_serror) / count
-        srv_serror_rate = sum(1 for r in same_srv if r.is_serror) / srv_count
-        rerror_rate = sum(1 for r in same_dst if r.is_rerror) / count
-        srv_rerror_rate = sum(1 for r in same_srv if r.is_rerror) / srv_count
+        if proto == "icmp" or service not in ("private", "other"):
+            same_port_in_dst = self._dst_svc_count.get((event.dst_ip, service), 0)
+        elif event.dst_port >= 49152 and event.src_port < 49152:
+            # Inbound replies to ephemeral client ports (>= 49152) are normal flows, not port scans.
+            same_port_in_dst = self._dst_svc_ephem_count.get((event.dst_ip, service), 0)
+        else:
+            same_port_in_dst = self._dst_port_count.get((event.dst_ip, event.dst_port), 0)
 
-        def _same_service(rec: _WindowRecord) -> bool:
-            if proto == "icmp":
-                return rec.service == service
-            if service in ("private", "other"):
-                return rec.event.dst_port == event.dst_port
-            return rec.service == service
-
-        same_port_in_dst = sum(1 for r in same_dst if _same_service(r))
         same_srv_rate = same_port_in_dst / count
         diff_srv_rate = max(0.0, 1.0 - same_srv_rate)
 
-        diff_host_in_srv = sum(1 for r in same_srv if r.event.dst_ip != event.dst_ip)
+        same_host_in_srv = self._svc_dst_count.get((service, event.dst_ip), 0)
+        diff_host_in_srv = max(0, srv_count - same_host_in_srv)
         srv_diff_host_rate = diff_host_in_srv / srv_count
 
-        dst_host_count = min(255, count if proto != "icmp" else max(count, len({r.event.dst_ip for r in same_srv})))
+        distinct_hosts = len(self._svc_distinct_hosts.get(service, ()))
+        dst_host_count = min(255, count if proto != "icmp" else max(count, distinct_hosts))
         dst_host_srv_count = min(255, same_port_in_dst)
 
         features = default_flow_features()

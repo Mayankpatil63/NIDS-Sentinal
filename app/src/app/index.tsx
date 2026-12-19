@@ -6,9 +6,11 @@ import {
   ChevronDown,
   ChevronUp,
   Cpu,
+  Database,
   Lock,
   LogIn,
   LogOut,
+  Network,
   Radio,
   RefreshCw,
   ShieldCheck,
@@ -117,20 +119,41 @@ export default function LiveMonitorScreen() {
     return counts;
   }, [alerts]);
 
+  const connInfo = healthQuery.data?.connection_info;
+
   const statusMeta = useMemo(() => {
     switch (connectionStatus) {
-      case "connected":
+      case "connected": {
+        const connType = connInfo?.connection_type;
+        const connName = connInfo?.connection_name;
+        const hasDetails = Boolean(connType && connType !== "Protected");
+        const shortName =
+          connName && connName.length > 22
+            ? `${connName.slice(0, 21)}…`
+            : connName;
+        const label = hasDetails
+          ? shortName
+            ? `CONNECTED · ${connType!.toUpperCase()}: ${shortName}`
+            : `CONNECTED · ${connType!.toUpperCase()}`
+          : "CONNECTED · LIVE";
+        const ConnIcon =
+          connType === "Ethernet"
+            ? Network
+            : connType === "Localhost"
+              ? Database
+              : Wifi;
         return {
-          label: "WS CONNECTED",
+          label,
           text: "#6EE7B7",
           bg: "rgba(16, 185, 129, 0.16)",
           border: "rgba(16, 185, 129, 0.45)",
           dot: "#10B981",
-          Icon: Wifi,
+          Icon: ConnIcon,
         };
+      }
       case "connecting":
         return {
-          label: "WS CONNECTING",
+          label: "CONNECTING...",
           text: "#FCD34D",
           bg: "rgba(245, 158, 11, 0.16)",
           border: "rgba(245, 158, 11, 0.45)",
@@ -139,7 +162,7 @@ export default function LiveMonitorScreen() {
         };
       default:
         return {
-          label: "WS OFFLINE",
+          label: "DISCONNECTED",
           text: "#FCA5A5",
           bg: "rgba(239, 68, 68, 0.16)",
           border: "rgba(239, 68, 68, 0.45)",
@@ -147,14 +170,14 @@ export default function LiveMonitorScreen() {
           Icon: WifiOff,
         };
     }
-  }, [connectionStatus]);
+  }, [connInfo?.connection_name, connInfo?.connection_type, connectionStatus]);
 
   const trafficSourceMeta = useMemo(() => {
     const liveActive = Boolean(healthQuery.data?.live_capture_active);
     const fallback = healthQuery.data?.fallback_reason;
     if (captureMode === "live" && liveActive) {
       return {
-        label: "NIC LIVE",
+        label: "MONITORING LIVE",
         text: "#6EE7B7",
         bg: "rgba(16, 185, 129, 0.16)",
         border: "rgba(16, 185, 129, 0.45)",
@@ -163,7 +186,7 @@ export default function LiveMonitorScreen() {
     }
     if (activeScenario !== "stop" || captureMode === "simulator") {
       return {
-        label: `SIM: ${activeScenario.toUpperCase()}`,
+        label: `TEST: ${activeScenario.toUpperCase()}`,
         text: "#67E8F9",
         bg: "rgba(6, 182, 212, 0.16)",
         border: "rgba(6, 182, 212, 0.45)",
@@ -172,7 +195,7 @@ export default function LiveMonitorScreen() {
     }
     if (fallback) {
       return {
-        label: "NO PCAP DRIVER",
+        label: "DRIVER MISSING",
         text: "#FCD34D",
         bg: "rgba(245, 158, 11, 0.16)",
         border: "rgba(245, 158, 11, 0.45)",
@@ -180,7 +203,7 @@ export default function LiveMonitorScreen() {
       };
     }
     return {
-      label: "NIC PAUSED",
+      label: "PAUSED",
       text: "#CBD5E1",
       bg: "rgba(51, 65, 85, 0.45)",
       border: "#475569",
@@ -241,7 +264,7 @@ export default function LiveMonitorScreen() {
                 )}
               </View>
               <Text className="mt-0.5 text-[13px] font-medium text-[#CBD5E1]">
-                Hybrid Signature &amp; Neural Intrusion Command
+                Real-time network protection &amp; threat alerts
               </Text>
             </View>
           </Pressable>
@@ -366,6 +389,141 @@ export default function LiveMonitorScreen() {
           </View>
         </View>
 
+        {/* Connected Network, Server & Firewall Strip */}
+        {connInfo ? (
+          <Pressable
+            onPress={() => setShowSystemDrawer((prev) => !prev)}
+            accessibilityRole="button"
+            accessibilityLabel="Inspect connected Wi-Fi, Ethernet, server, and firewall details"
+            className="flex-row flex-wrap items-center gap-2 border-t border-[#1E293B] bg-[#060912]/70 px-4 py-2.5"
+          >
+            <View className="flex-row items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0F172A]/85 px-2.5 py-1">
+              <View
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: connInfo.wifi_connected ? "#10B981" : "#64748B",
+                }}
+              />
+              <Wifi
+                size={12}
+                color={connInfo.wifi_connected ? "#6EE7B7" : "#94A3B8"}
+              />
+              <Text
+                className="text-xs font-semibold"
+                style={{
+                  color: connInfo.wifi_connected ? "#E2E8F0" : "#94A3B8",
+                }}
+              >
+                Wi-Fi:{" "}
+                <Text
+                  className="font-bold"
+                  style={{
+                    color: connInfo.wifi_connected ? "#6EE7B7" : "#94A3B8",
+                  }}
+                >
+                  {connInfo.wifi_connected
+                    ? `${connInfo.wifi_name || "Connected"}${connInfo.wifi_band ? ` (${connInfo.wifi_band})` : ""}`
+                    : "Not connected"}
+                </Text>
+              </Text>
+            </View>
+
+            <View className="flex-row items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0F172A]/85 px-2.5 py-1">
+              <View
+                className="h-2 w-2 rounded-full"
+                style={{
+                  backgroundColor: connInfo.ethernet_connected
+                    ? "#10B981"
+                    : "#64748B",
+                }}
+              />
+              <Network
+                size={12}
+                color={connInfo.ethernet_connected ? "#6EE7B7" : "#94A3B8"}
+              />
+              <Text
+                className="text-xs font-semibold"
+                style={{
+                  color: connInfo.ethernet_connected ? "#E2E8F0" : "#94A3B8",
+                }}
+              >
+                Ethernet:{" "}
+                <Text
+                  className="font-bold"
+                  style={{
+                    color: connInfo.ethernet_connected ? "#6EE7B7" : "#94A3B8",
+                  }}
+                >
+                  {connInfo.ethernet_connected
+                    ? connInfo.ethernet_name || "Connected"
+                    : "Unplugged"}
+                </Text>
+              </Text>
+            </View>
+
+            {connInfo.adapters
+              .filter(
+                (a) =>
+                  a.status === "connected" &&
+                  a.kind !== "Wi-Fi" &&
+                  a.kind !== "Ethernet"
+              )
+              .map((extra) => (
+                <View
+                  key={`${extra.kind}-${extra.name}`}
+                  className="flex-row items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0F172A]/85 px-2.5 py-1"
+                >
+                  <View className="h-2 w-2 rounded-full bg-[#10B981]" />
+                  <Text className="text-xs font-semibold text-[#E2E8F0]">
+                    {extra.kind}:{" "}
+                    <Text className="font-bold text-[#6EE7B7]">
+                      {extra.detail || extra.name}
+                    </Text>
+                  </Text>
+                </View>
+              ))}
+
+            <View className="flex-row items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0F172A]/85 px-2.5 py-1">
+              <Database size={12} color="#67E8F9" />
+              <Text className="text-xs font-semibold text-[#E2E8F0]">
+                Server:{" "}
+                <Text className="font-bold text-[#67E8F9]">
+                  {connInfo.server_name}
+                  {connInfo.server_endpoint ? ` (${connInfo.server_endpoint})` : ""}
+                </Text>
+              </Text>
+            </View>
+
+            <View className="flex-row items-center gap-1.5 rounded-lg border border-[#334155]/80 bg-[#0F172A]/85 px-2.5 py-1">
+              {connInfo.firewall_active === false ? (
+                <ShieldExclamationPoint size={12} color="#FCD34D" />
+              ) : (
+                <ShieldCheck
+                  size={12}
+                  color={connInfo.firewall_active === true ? "#6EE7B7" : "#CBD5E1"}
+                />
+              )}
+              <Text className="text-xs font-semibold text-[#E2E8F0]">
+                Firewall:{" "}
+                <Text
+                  className="font-bold"
+                  style={{
+                    color:
+                      connInfo.firewall_active === true
+                        ? "#6EE7B7"
+                        : connInfo.firewall_active === false
+                          ? "#FCD34D"
+                          : "#CBD5E1",
+                  }}
+                >
+                  {connInfo.firewall_status}
+                </Text>
+                {connInfo.firewall_name ? ` (${connInfo.firewall_name})` : ""}
+              </Text>
+            </View>
+          </Pressable>
+        ) : null}
+
         {/* Integrated Expandable Diagnostics Strip + Site Status Previews */}
         {showSystemDrawer ? (
           <View className="gap-2.5 border-t border-[#334155] bg-[#060912]/90 px-4 py-3">
@@ -373,13 +531,13 @@ export default function LiveMonitorScreen() {
               <View className="flex-row flex-wrap items-center gap-2">
                 <Cpu size={15} color="#67E8F9" />
                 <Text className="text-xs font-bold text-[#F8FAFC]">
-                  Runtime Telemetry:
+                  System Status:
                 </Text>
                 <Text className="font-mono text-xs font-bold text-[#6EE7B7]">
-                  {healthQuery.data?.models_loaded ? "4 Models Armed" : "Checking Models"}
+                  {healthQuery.data?.models_loaded ? "AI Models Ready" : "Loading AI Models"}
                 </Text>
                 <Text className="font-mono text-xs text-[#CBD5E1]">
-                  · Engine: {(healthQuery.data?.mode ?? captureMode).toUpperCase()} · {alerts.length} alerts in buffer
+                  · Mode: {(healthQuery.data?.mode ?? captureMode).toUpperCase()} · {alerts.length} recent alerts
                 </Text>
               </View>
               <Pressable
@@ -394,14 +552,47 @@ export default function LiveMonitorScreen() {
               >
                 <RefreshCw size={12} color="#67E8F9" />
                 <Text className="text-xs font-bold text-[#67E8F9]">
-                  Sync Now
+                  Refresh
                 </Text>
               </Pressable>
             </View>
 
+            {connInfo ? (
+              <View className="gap-2 border-t border-[#1E293B] pt-2.5">
+                <Text className="text-xs font-bold text-[#CBD5E1]">
+                  Network &amp; Security Connections · Device IP: {connInfo.local_ip} · {connInfo.firewall_detail}
+                </Text>
+                {connInfo.adapters.length > 0 ? (
+                  <View className="flex-row flex-wrap gap-2">
+                    {connInfo.adapters.map((adapter) => {
+                      const active = adapter.status === "connected";
+                      return (
+                        <View
+                          key={`${adapter.kind}-${adapter.name}`}
+                          style={SURFACE_NESTED_STYLE}
+                          className="rounded-lg border px-2.5 py-1.5"
+                        >
+                          <Text className="text-xs font-bold text-[#F8FAFC]">
+                            {adapter.name} ({adapter.kind}) ·{" "}
+                            <Text style={{ color: active ? "#6EE7B7" : "#94A3B8" }}>
+                              {active ? "Connected" : "Disconnected"}
+                            </Text>
+                          </Text>
+                          <Text className="text-[11px] text-[#CBD5E1]">
+                            {adapter.detail}
+                            {adapter.ip ? ` · IP ${adapter.ip}` : ""}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
             <View className="flex-row flex-wrap items-center gap-2 border-t border-[#1E293B] pt-2.5">
               <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-                Test Full-Site Status Screens:
+                Preview Status Screens:
               </Text>
               {([
                 { id: "offline", label: "Offline" },
@@ -507,7 +698,7 @@ export default function LiveMonitorScreen() {
       <View className="mt-1 gap-3">
         <View className="flex-row items-center justify-between">
           <Text className="text-base font-bold text-[#F8FAFC]">
-            Live Intrusion Feed
+            Recent Threat Alerts
           </Text>
           <Text className="text-[13px] font-semibold text-[#CBD5E1]">
             Showing {filteredAlerts.length} of {alerts.length} recent
@@ -585,13 +776,13 @@ export default function LiveMonitorScreen() {
       <ShieldCheck size={30} color="#6EE7B7" />
       <Text className="mt-3 text-[15px] font-bold text-[#F8FAFC]">
         {severityFilter === "ALL"
-          ? "No Intrusion Alerts Recorded Yet"
-          : `No ${severityFilter} Alerts in Buffer`}
+          ? "No Threats Detected Yet"
+          : `No ${severityFilter} Alerts Found`}
       </Text>
       <Text className="mt-1.5 max-w-[540px] text-center text-[13px] leading-5 text-[#CBD5E1]">
         {severityFilter === "ALL"
-          ? "Listening for live network intrusions via Scapy capture, stateful signature rules, and ML/DL ensemble inference. Tap to resync."
-          : `No ${severityFilter} alerts recorded in the live buffer. Tap to show all severities.`}
+          ? "Watching your network in real time for suspicious activity. Everything looks safe right now. Tap to refresh."
+          : `No ${severityFilter} alerts right now. Tap to show all alert levels.`}
       </Text>
     </Pressable>
   );

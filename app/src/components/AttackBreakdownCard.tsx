@@ -29,31 +29,31 @@ interface FamilyVisual {
 
 const FAMILY_META: Record<string, FamilyVisual> = {
   DoS: {
-    label: "DoS / Flood",
+    label: "Flood Attack (DoS)",
     color: "#FCA5A5",
     barBg: "#EF4444",
     icon: Flame,
   },
   Probe: {
-    label: "Probe / Scan",
+    label: "Port Scan (Probe)",
     color: "#FCD34D",
     barBg: "#F59E0B",
     icon: Scan,
   },
   R2L: {
-    label: "R2L Intrusion",
+    label: "Login / Web Attack (R2L)",
     color: "#67E8F9",
     barBg: "#06B6D4",
     icon: KeyRound,
   },
   U2R: {
-    label: "U2R Escalation",
+    label: "Admin Takeover (U2R)",
     color: "#F0ABFC",
     barBg: "#D946EF",
     icon: UserCog,
   },
   Anomaly: {
-    label: "Zero-Day Anomaly",
+    label: "Unusual Behavior",
     color: "#6EE7B7",
     barBg: "#10B981",
     icon: ShieldAlert,
@@ -152,11 +152,11 @@ export function AttackBreakdownCard({
           <View className="flex-row items-center gap-2">
             <ShieldAlert size={18} color="#67E8F9" />
             <Text className="text-[15px] font-bold text-[#F8FAFC]">
-              Attack Family Breakdown
+              Types of Attacks Found
             </Text>
           </View>
           <Text className="text-xs font-semibold text-[#CBD5E1]">
-            Tap family to inspect
+            Tap any type to inspect
           </Text>
         </View>
 
@@ -166,8 +166,8 @@ export function AttackBreakdownCard({
             className="rounded-xl border border-dashed px-4 py-6"
           >
             <Text className="text-center text-[13px] leading-5 text-[#CBD5E1]">
-              No attack families detected yet. DoS, Probe, R2L, and U2R
-              classifications will populate as live traffic is analyzed.
+              No attacks detected yet. When threats appear, they will be grouped
+              here by attack type.
             </Text>
           </View>
         ) : (
@@ -177,14 +177,8 @@ export function AttackBreakdownCard({
               const isSelected = selectedFamily === family;
               const matched = latestByFamily.get(family);
               return (
-                <Pressable
+                <View
                   key={family}
-                  onPress={() =>
-                    setSelectedFamily(isSelected ? null : family)
-                  }
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: isSelected }}
-                  accessibilityLabel={`Inspect ${meta.label} family alerts (${count})`}
                   className="gap-2 rounded-xl border p-3"
                   style={{
                     backgroundColor: isSelected
@@ -193,29 +187,39 @@ export function AttackBreakdownCard({
                     borderColor: isSelected ? meta.barBg : SOC_COLORS.borderSubtle,
                   }}
                 >
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center gap-2">
-                      <Icon size={15} color={meta.color} />
-                      <Text
-                        className="text-[13px] font-bold"
-                        style={{ color: meta.color }}
-                      >
-                        {meta.label}
+                  <Pressable
+                    onPress={() =>
+                      setSelectedFamily(isSelected ? null : family)
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`Inspect ${meta.label} family alerts (${count})`}
+                    className="gap-2"
+                  >
+                    <View className="flex-row items-center justify-between">
+                      <View className="flex-row items-center gap-2">
+                        <Icon size={15} color={meta.color} />
+                        <Text
+                          className="text-[13px] font-bold"
+                          style={{ color: meta.color }}
+                        >
+                          {meta.label}
+                        </Text>
+                      </View>
+                      <Text className="font-mono text-[13px] font-bold text-[#F8FAFC]">
+                        {count} ({pct}%)
                       </Text>
                     </View>
-                    <Text className="font-mono text-[13px] font-bold text-[#F8FAFC]">
-                      {count} ({pct}%)
-                    </Text>
-                  </View>
-                  <View className="h-2.5 w-full overflow-hidden rounded-full bg-[#1E293B]">
-                    <View
-                      className="h-full rounded-full"
-                      style={{
-                        width: `${Math.max(6, pct)}%`,
-                        backgroundColor: meta.barBg,
-                      }}
-                    />
-                  </View>
+                    <View className="h-2.5 w-full overflow-hidden rounded-full bg-[#1E293B]">
+                      <View
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.max(6, pct)}%`,
+                          backgroundColor: meta.barBg,
+                        }}
+                      />
+                    </View>
+                  </Pressable>
                   {isSelected && matched ? (
                     <View className="mt-1 flex-row items-center justify-between border-t border-[#334155] pt-2">
                       <Text className="font-mono text-xs text-[#E2E8F0]">
@@ -234,7 +238,7 @@ export function AttackBreakdownCard({
                       </Pressable>
                     </View>
                   ) : null}
-                </Pressable>
+                </View>
               );
             })}
 
@@ -256,11 +260,11 @@ export function AttackBreakdownCard({
           <View className="flex-row items-center gap-2">
             <Radar size={18} color="#FCD34D" />
             <Text className="text-[15px] font-bold text-[#F8FAFC]">
-              Top Flagged Source IPs
+              Top Suspicious Sources
             </Text>
           </View>
           <Text className="text-xs font-semibold text-[#CBD5E1]">
-            Tap host to inspect
+            Tap source to inspect
           </Text>
         </View>
 
@@ -270,7 +274,7 @@ export function AttackBreakdownCard({
             className="rounded-xl border border-dashed px-4 py-6"
           >
             <Text className="text-center text-[13px] leading-5 text-[#CBD5E1]">
-              No suspicious source hosts observed in the current buffer.
+              No suspicious devices or IP addresses spotted yet.
             </Text>
           </View>
         ) : (

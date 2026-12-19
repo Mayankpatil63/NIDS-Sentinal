@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any, Literal
 import uuid
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, ConfigDict, Field, ValidationError as PydanticValidationError, field_validator
 
 from backend.api.auth import (
@@ -49,7 +49,7 @@ from backend.api.validation import (
     validate_severity_param,
 )
 from backend.capture.flow_extractor import PacketEvent
-from backend.capture.sniffer import list_capture_interfaces, replay_pcap_bytes
+from backend.capture.sniffer import detect_network_environment, list_capture_interfaces, replay_pcap_bytes
 from backend.storage.database import query_alerts
 
 router = APIRouter()
@@ -243,8 +243,32 @@ async def get_auth_session(user: AuthUser = Depends(get_optional_user)) -> dict[
     }
 
 
+def _redacted_connection_info() -> dict[str, Any]:
+    """Return redacted connection environment metadata for unauthenticated callers."""
+    return {
+        "connection_type": "Protected",
+        "connection_name": "Sign in to view",
+        "wifi_connected": False,
+        "wifi_name": None,
+        "wifi_band": None,
+        "ethernet_connected": False,
+        "ethernet_name": None,
+        "server_name": "NIDS Server",
+        "server_endpoint": "Protected",
+        "local_ip": "0.0.0.0",
+        "firewall_name": "System Firewall",
+        "firewall_active": None,
+        "firewall_status": "Protected",
+        "firewall_detail": "Sign in to view firewall and adapter details.",
+        "adapters": [],
+    }
+
+
 @router.get("/api/health")
-async def get_health() -> dict[str, Any]:
+async def get_health(
+    request: Request,
+    user: AuthUser = Depends(get_optional_user),
+) -> dict[str, Any]:
     """Return service health, active capture mode, and model readiness."""
     override = os.getenv("NIDS_SYSTEM_STATUS", "").strip().lower()
     if override in ("maintenance", "degraded", "critical_error"):
@@ -254,6 +278,13 @@ async def get_health() -> dict[str, Any]:
     else:
         computed_status = "ok"
 
+    auth_on = is_auth_enabled()
+    if auth_on and not user.authenticated:
+        conn_info = _redacted_connection_info()
+    else:
+        server_endpoint = (request.url.netloc or "").strip() or "127.0.0.1:8005"
+        conn_info = await asyncio.to_thread(detect_network_environment, server_endpoint)
+
     return {
         "status": computed_status,
         "mode": runtime.mode,
@@ -261,9 +292,10 @@ async def get_health() -> dict[str, Any]:
         "models_loaded": runtime.ml_engine.is_loaded,
         "live_capture_active": runtime.sniffer.is_running,
         "fallback_reason": runtime.fallback_reason,
-        "auth_enabled": is_auth_enabled(),
+        "auth_enabled": auth_on,
         "allow_public_viewer": allow_public_viewer(),
         "allow_live_capture": allow_live_capture(),
+        "connection_info": conn_info,
     }
 
 
@@ -280,7 +312,10 @@ def _resolve_local_ip() -> str:
 
 
 @router.get("/api/system/profile")
-async def get_system_profile(user: AuthUser = Depends(require_viewer)) -> dict[str, Any]:
+async def get_system_profile(
+    request: Request,
+    user: AuthUser = Depends(require_viewer),
+) -> dict[str, Any]:
     """Return host system profile (redacted for non-admins) and NIDS internal telemetry."""
     stat = runtime.current_stat or {}
     rule_events = (
@@ -292,6 +327,12 @@ async def get_system_profile(user: AuthUser = Depends(require_viewer)) -> dict[s
     active_iface = runtime.sniffer.interface or "auto/default"
     queue_len = runtime.sniffer._queue.qsize()
     is_admin = user.role == "admin"
+    server_endpoint = (request.url.netloc or "").strip() or "127.0.0.1:8005"
+    conn_info = (
+        await asyncio.to_thread(detect_network_environment, server_endpoint)
+        if is_admin
+        else _redacted_connection_info()
+    )
 
     return {
         "hostname": socket.gethostname() if is_admin else "redacted",
@@ -303,6 +344,7 @@ async def get_system_profile(user: AuthUser = Depends(require_viewer)) -> dict[s
         "local_ip": _resolve_local_ip() if is_admin else "0.0.0.0",
         "capture_interface": str(active_iface) if is_admin else "protected",
         "available_interfaces": list_capture_interfaces() if is_admin else [],
+        "connection_info": conn_info,
         "capture_mode": runtime.mode,
         "models_loaded": runtime.ml_engine.is_loaded,
         "pipeline_caps": {
@@ -728,18 +770,18 @@ async def alerts_websocket(websocket: WebSocket) -> None:
     if user is None:
         await websocket.close(code=1008, reason="Unauthorized or disallowed origin.")
         return
-    if not await runtime.ws_manager.connect(websocket):
+    if not await runtime.ws_manager.accept(websocket):
         return
     try:
         recent_alerts, _ = await query_alerts(limit=50, offset=0)
-        await runtime.ws_manager.send_personal(
-            websocket,
+        await websocket.send_json(
             {
                 "type": "snapshot",
                 "alerts": recent_alerts,
                 "stats": runtime.current_stat,
-            },
+            }
         )
+        await runtime.ws_manager.register(websocket)
         while True:
             msg = await websocket.receive_text()
             if len(msg) > MAX_WS_FRAME_BYTES:
@@ -760,13 +802,11 @@ async def telemetry_websocket(websocket: WebSocket) -> None:
     if user is None:
         await websocket.close(code=1008, reason="Unauthorized or disallowed origin.")
         return
-    if not await runtime.telemetry_ws_manager.connect(websocket):
+    if not await runtime.telemetry_ws_manager.accept(websocket):
         return
     try:
-        await runtime.telemetry_ws_manager.send_personal(
-            websocket,
-            runtime.get_telemetry_snapshot(),
-        )
+        await websocket.send_json(runtime.get_telemetry_snapshot())
+        await runtime.telemetry_ws_manager.register(websocket)
         while True:
             raw_text = await websocket.receive_text()
             if len(raw_text.encode("utf-8", errors="ignore")) > MAX_WS_FRAME_BYTES:

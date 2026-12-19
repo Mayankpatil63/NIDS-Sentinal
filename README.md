@@ -1,6 +1,6 @@
 # NIDS Sentinel
 
-> **Full-stack hybrid Network Intrusion Detection System (NIDS)** pairing a **Python / FastAPI / Scapy / scikit-learn / PyTorch** detection engine with a real-time **React Native + Expo + Three.js** Security Operations Center (SOC) dashboard.
+> **Full-stack hybrid Network Intrusion Detection System (NIDS)** pairing a **Python / FastAPI / Scapy / scikit-learn / PyTorch** detection engine with a real-time **React Native + Expo** Security Operations Center (SOC) dashboard.
 
 ---
 
@@ -42,7 +42,7 @@ flowchart LR
 ### Interactive SOC Dashboard (`app/`)
 - **Live Monitor** ([index.tsx](app/src/app/index.tsx)): Real-time WebSocket alert feed, severity KPI cards, packet/threat throughput chart, attack breakdown, capture/pause controls, and an alert inspection drawer (`AlertDetailSheet`).
 - **Alert History** ([alerts.tsx](app/src/app/alerts.tsx)): Searchable, filterable, sortable alert archive with model benchmark comparisons and formula-safe CSV export.
-- **Architecture & 3D Telemetry** ([architecture.tsx](app/src/app/architecture.tsx)): Interactive 3D WebGL system core (`SystemCore3D`), live 5-stage pipeline visualizer (`/ws/telemetry`), host telemetry profile, and dataset catalog.
+- **Architecture & Live Telemetry** ([architecture.tsx](app/src/app/architecture.tsx)): Interactive 5-stage pipeline visualizer (`/ws/telemetry`), rule/allowlist manager, model diagnostics, host telemetry profile, and dataset catalog.
 - **Site-Wide Status Guard** ([serve_web.py](app/serve_web.py), [SystemStatusScreen.tsx](app/src/components/SystemStatusScreen.tsx)): Dynamic HTML shell with CSP/security headers, `/runtime-status.json`, and automatic fallback pages for `offline`, `maintenance`, `degraded`, and `critical_error` states.
 
 ### Production Hardening & Access Control
@@ -60,7 +60,7 @@ nids/
 ├── app/                              # React Native + Expo SOC Frontend
 │   ├── src/
 │   │   ├── app/                      # Expo Router tabs (index, alerts, architecture, _layout)
-│   │   ├── components/               # 3D WebGL core, pipeline visualizer, auth panel, charts
+│   │   ├── components/               # Pipeline visualizer, model diagnostics, auth panel, charts
 │   │   ├── lib/                      # API client, WebSocket helpers, theme, formatters
 │   │   ├── store/                    # Zustand real-time store (alerts, stats, auth session)
 │   │   └── types/                    # Shared TypeScript interfaces

@@ -1,13 +1,13 @@
 {
-  "binary_accuracy": 0.9958,
-  "multiclass_accuracy": 0.9936,
-  "multiclass_f1": 0.9936,
-  "cnn_accuracy": 0.9893,
-  "isolation_forest_contamination": 0.18,
-  "isolation_forest_auc": 0.8988,
+  "binary_accuracy": 0.999,
+  "multiclass_accuracy": 0.9988,
+  "multiclass_f1": 0.9988,
+  "cnn_accuracy": 0.9987,
+  "isolation_forest_contamination": 0.015,
+  "isolation_forest_auc": 0.9928,
   "feature_count": 45,
-  "train_samples": 20500,
-  "test_samples": 4500,
+  "train_samples": 103297,
+  "test_samples": 22676,
   "external_test_samples": 22544,
   "dataset_source": "NSL-KDD",
   "class_labels": [
@@ -17,11 +17,12 @@
     "R2L",
     "U2R"
   ],
-  "trained_at": "2026-12-18T12:51:47.715518+00:00",
-  "training_duration_sec": 61.0,
-  "false_positive_rate": 0.0039,
-  "precision": 0.9959,
-  "recall": 0.9954,
+  "trained_at": "2026-12-18T17:46:03.881385+00:00",
+  "training_duration_sec": 387.3,
+  "false_positive_rate": 0.0005,
+  "precision": 0.9994,
+  "recall": 0.9984,
+  "isolation_forest_false_positive_rate": 0.0146,
   "confusion_matrix": {
     "labels": [
       "Normal",
@@ -32,49 +33,52 @@
     ],
     "matrix": [
       [
-        2314,
+        12116,
+        2,
         1,
-        4,
-        4,
-        1
+        1,
+        2
       ],
       [
         1,
-        1584,
+        8266,
         0,
-        0,
-        0
-      ],
-      [
-        5,
-        0,
-        397,
         0,
         0
       ],
       [
         9,
         0,
+        2089,
         0,
-        167,
-        3
+        0
       ],
       [
-        1,
+        10,
+        0,
+        0,
+        169,
+        0
+      ],
+      [
+        2,
         0,
         0,
         0,
-        9
+        8
       ]
     ]
   },
-  "holdout_binary_accuracy": 0.7664,
-  "holdout_false_positive_rate": 0.0278,
-  "holdout_precision": 0.9689,
-  "holdout_recall": 0.656,
-  "holdout_rf_false_positive_rate": 0.0275,
-  "holdout_multiclass_accuracy": 0.7419,
-  "holdout_cnn_accuracy": 0.7922,
-  "holdout_cnn_f1": 0.7823,
-  "holdout_cnn_auc": 0.9144
+  "holdout_isolation_forest_auc": 0.9599,
+  "holdout_binary_accuracy": 0.7567,
+  "holdout_false_positive_rate": 0.0301,
+  "holdout_precision": 0.9682,
+  "holdout_recall": 0.6921,
+  "holdout_rf_false_positive_rate": 0.0296,
+  "holdout_multiclass_accuracy": 0.7366,
+  "holdout_cnn_accuracy": 0.8118,
+  "holdout_cnn_f1": 0.8072,
+  "holdout_cnn_auc": 0.9573,
+  "isolation_forest_accuracy": 0.9639,
+  "holdout_isolation_forest_accuracy": 0.8111
 }

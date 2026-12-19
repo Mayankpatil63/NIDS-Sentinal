@@ -165,13 +165,19 @@ class MLEngine:
                 (ml_prediction != "Normal" and ml_confidence >= 0.50)
                 or binary_attack_prob >= 0.55
                 or (cnn_confidence >= 0.65 and anomaly_score >= 0.55)
+                or (anomaly_score >= 0.78 and binary_attack_prob >= 0.35)
             )
             if is_attack and ml_prediction == "Normal" and non_normal_indices:
                 best_attack_idx = max(
                     non_normal_indices, key=lambda i: float(row_probs[i])
                 )
-                ml_prediction = str(multi_classes[best_attack_idx])
-                ml_confidence = max(float(row_probs[best_attack_idx]), binary_attack_prob)
+                best_attack_prob = float(row_probs[best_attack_idx])
+                if best_attack_prob >= 0.25 or binary_attack_prob >= 0.55:
+                    ml_prediction = str(multi_classes[best_attack_idx])
+                    ml_confidence = max(best_attack_prob, binary_attack_prob)
+                else:
+                    ml_prediction = "Anomaly"
+                    ml_confidence = max(anomaly_score, binary_attack_prob)
             results.append(
                 {
                     "ml_prediction": ml_prediction,

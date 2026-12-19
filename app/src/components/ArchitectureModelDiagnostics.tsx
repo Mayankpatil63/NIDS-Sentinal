@@ -202,7 +202,7 @@ export default function ArchitectureModelDiagnostics({
         <View className="flex-row items-center gap-2">
           <BarChart3 size={18} color="#67E8F9" />
           <Text className="text-[15px] font-bold text-[#F8FAFC]">
-            Model Confusion Matrix &amp; Training Diagnostics
+            AI Accuracy Details &amp; Training Progress
           </Text>
         </View>
         {metrics ? (
@@ -242,7 +242,7 @@ export default function ArchitectureModelDiagnostics({
           <View className="flex-row items-center gap-2">
             <Grid size={14} color="#6EE7B7" />
             <Text className="text-xs font-bold uppercase tracking-wider text-[#CBD5E1]">
-              Validation Confusion Matrix (Rows = Actual, Cols = Pred)
+              Prediction Accuracy Grid (Rows = Actual, Cols = Predicted)
             </Text>
           </View>
 
@@ -330,7 +330,7 @@ export default function ArchitectureModelDiagnostics({
           <View className="flex-row items-center gap-2">
             <Database size={15} color="#D8B4FE" />
             <Text className="text-xs font-bold uppercase tracking-wider text-[#F8FAFC]">
-              Supported NIDS Dataset Catalog ({catalogQuery.data?.total ?? catalogItems.length})
+              Supported Security Datasets ({catalogQuery.data?.total ?? catalogItems.length})
             </Text>
           </View>
           <View className="flex-row items-center gap-1.5">
